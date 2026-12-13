@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>工作台解剖 — 20 个多智能体工作台与一条被跑通的恢复路径</title>
+<meta name="description" content="以 2026-12-14 的 GitHub 实测数据，解剖 20 个可运行的多智能体工作台：模型路由、执行位置、任务交接、超时恢复与人工退回。含 LangGraph 恢复链路的真实运行记录。" />
+<meta name="author" content="wulinjun007" />
+<meta property="og:title" content="工作台解剖 — 20 个多智能体工作台" />
+<meta property="og:description" content="61 个候选，20 个入选，1 条恢复链路实测通过。所有分数可复算，所有结论标了证据等级。" />
+<meta property="og:type" content="article" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0d0c'/%3E%3Cpath d='M8 22V10h4v12H8zm6 0V6h4v16h-4zm6 0v-8h4v8h-4z' fill='%23c9f05c'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="assets/style.css?v=13" />
+</head>
+<body>
+<a href="#thesis" class="skip" style="position:absolute;left:-999px">跳到正文</a>
+
+<nav class="toc" aria-label="章节导航">
+  <a href="#thesis">00 结论</a>
+  <a href="#brief">01 需求</a>
+  <a href="#tiers">02 分层</a>
+  <a href="#ranking">03 排名</a>
+  <a href="#atlas">04 图解</a>
+  <a href="#branches">05 分支</a>
+  <a href="#first">06 盘问</a>
+  <a href="#risks">07 风险</a>
+  <a href="#models">08 模型</a>
+  <a href="#hundred">09 百倍</a>
+  <a href="#method">10 方法</a>
+  <a href="#verify">11 验证</a>
+</nav>
+
+<!-- ================= 封面 ================= -->
+<header class="band cover" id="top">
+  <div class="wrap">
+    <div class="topbar">
+      <div><span class="dot"></span>检索与实测记录 / 2026-12-14</div>
+      <div>杭州 · 本机 macOS arm64 · Ollama qwen2.5-coder:7b</div>
+    </div>
+
+    <div class="cover-main">
+      <div class="cover-kicker">FIELD NOTE 07 / AGENT WORKBENCH</div>
+      <h1><span>工作台</span><span class="outline">解剖</span></h1>
+
+      <div class="cover-sub">
+        <p class="cover-lede">20 个可运行的多智能体工作台，<br />和一条<b>真的被跑通</b>的超时恢复路径。</p>
+        <div class="cover-meta">
+          <div><b>检索日</b>　2026-12-14</div>
+          <div><b>候选</b>　158 去重 / 61 精校 / 20 入选</div>
+          <div><b>实测</b>　LangGraph 1.3.3 + SQLite checkpointer</div>
+          <div><b>未验</b>　4 个（环境不满足，已写复现步骤）</div>
+          <div><b>口径</b>　业务适配 40 / 协同 30 / 追踪 20 / 维护 10</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="readouts" role="list">
+      <div class="readout" role="listitem"><div class="k">本地单次生成</div><div class="v">4.3–8.7<small>秒</small></div></div>
+      <div class="readout" role="listitem"><div class="k">超时后重复执行</div><div class="v">0<small>次</small></div></div>
+      <div class="readout" role="listitem"><div class="k">恢复所需状态</div><div class="v">1<small>个 SQLite 文件</small></div></div>
+      <div class="readout" role="listitem"><div class="k">端到端实测</div><div class="v">9.1–13.9<small>秒 / 任务</small></div></div>
+    </div>
+  </div>
+</header>
+
+<!-- ================= 00 结论 ================= -->
+<section class="band" id="thesis">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>00</b>THESIS</div>
+      <div>
+        <h2 class="sec-title">先给结论，<em>再给证据</em></h2>
+        <p class="sec-desc">六条可以当场反驳的判断。每条后面都标了它依赖的数据；数据不成立，判断就作废。</p>
+      </div>
+    </div>
+
+    <div class="thesis-grid">
+      <article class="claim reveal">
+        <div class="claim-no">01 / 数量</div>
+        <h3>二十个里，真正能叫「工作台」的只有五个</h3>
+        <p>Paperclip、Orca、OpenHands、Cherry Studio、Open WebUI。其余是编排库、单 agent 客户端或模型层。把库当工作台选，最后一定会自己补一层 UI。</p>
+        <span class="metric">判据：是否同时具备 任务对象 / 多后端 / 运行历史 三件</span>
+      </article>
+      <article class="claim reveal reveal-d1">
+        <div class="claim-no">02 / 概念</div>
+        <h3>「本地 + 远程」是三条独立的路，不是三个开关</h3>
+        <p>模型路由（Ollama / vLLM / 网关）、执行位置（本机 / 容器 / SSH / 云）、客户端位置（桌面 / 浏览器 / TUI）。混为一谈，是选型时最常见的错。</p>
+        <span class="metric">例：Orca 客户端在桌面，执行可在 SSH 主机；Cherry 客户端在桌面，推理在云</span>
+      </article>
+      <article class="claim reveal">
+        <div class="claim-no">03 / 恢复</div>
+        <h3>恢复能力的分水岭是检查点粒度，不是有没有重试</h3>
+        <p>实测：review 节点注入超时后重启，从 review 续跑，draft 只执行 1 次，143 字草稿原样保留。重试是重复劳动，检查点才是恢复。</p>
+        <span class="metric">数据：超时后 draft_runs=1；退回后 v1 归档 / revision=1</span>
+      </article>
+      <article class="claim reveal reveal-d1">
+        <div class="claim-no">04 / 坑</div>
+        <h3>中断之后，用 next 判断恢复入口会重入节点</h3>
+        <p>这是本轮实测踩到的真问题：中断态下 snapshot.next 仍指向 human_gate，按它判断会再跑一遍节点。正确键是 snapshot.interrupts。文档示例里不显眼，但线上会咬人。</p>
+        <span class="metric">修法：pending = bool(snap.interrupts) 再决定 Command(resume)</span>
+      </article>
+      <article class="claim reveal">
+        <div class="claim-no">05 / 移植</div>
+        <h3>最值得搬的不是框架，是三件套</h3>
+        <p>产物 schema（写完长什么样）、幂等键（同一任务只产一份）、interrupt 审批（人点头才继续）。这三件与框架无关，换任何栈都能落地。</p>
+        <span class="metric">成本：约 40 行图定义 + 1 张 SQLite 表</span>
+      </article>
+      <article class="claim reveal reveal-d1">
+        <div class="claim-no">06 / 上限</div>
+        <h3>100 倍生成不等于 100 倍产出，瓶颈在人</h3>
+        <p>本机 7B：生成 4.3–8.7s、评审 4.7s，三步串行 9–14s。并行化只能拿 1.8 倍延迟；端到端天花板由人工评审决定——串行时 1.7 倍，异步审批加抽检可到 8–12 倍吞吐。单任务延迟 100 倍物理不可达。</p>
+        <span class="metric">依据：Amdahl + 本轮 13 次真实模型调用</span>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 01 需求 ================= -->
+<section class="band band--paper" id="brief">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>01</b>BRIEF</div>
+      <div>
+        <h2 class="sec-title">把需求写深，<em>不是写长</em></h2>
+        <p class="sec-desc">你要的是「更深入」，不是「篇幅更大」。所以我先交出四样东西：专家会多做哪些事、一手素材在哪、用什么方法、谁能证明它对。然后才是重写后的需求。</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <div class="mono" style="color:var(--lime);margin-bottom:10px">A / 顶尖专家会做、而你没要求的事</div>
+        <div class="expert-list">
+          <div class="expert-item"><div class="n">A1</div><div><h4>先定义「什么算失败」</h4><p class="why">没有失败定义，后面所有优化都在猜。</p></div><div class="what">写判据、阈值、样本量；把「做得不好」拆成可观测的量。</div></div>
+          <div class="expert-item"><div class="n">A2</div><div><h4>锁死可复现条件</h4><p class="why">不可复现的结果不能当证据。</p></div><div class="what">模型版本、温度、seed、prompt 版本、依赖 lock，全部入档。</div></div>
+          <div class="expert-item"><div class="n">A3</div><div><h4>建失败案例库</h4><p class="why">专家进步来自失效模式收敛，不是功能变多。</p></div><div class="what">每次失败归到超时 / 工具错 / 上下文溢出 / 评审漂移，转成回归用例。</div></div>
+          <div class="expert-item"><div class="n">A4</div><div><h4>画权限与副作用边界</h4><p class="why">agent 的破坏力和它拿到的权限成正比。</p></div><div class="what">工具白名单、写操作需批准、沙箱、审计日志；谁能叫停要写清。</div></div>
+          <div class="expert-item"><div class="n">A5</div><div><h4>设成本与延迟预算</h4><p class="why">没有预算的多智能体，只是把账单放大。</p></div><div class="what">每任务 token / 时长上限，超时降级到哪个模型、哪条路径。</div></div>
+          <div class="expert-item"><div class="n">A6</div><div><h4>定产物契约</h4><p class="why">恢复的前提是知道「已经产出了什么」。</p></div><div class="what">schema、落盘位置、幂等键、谁负责收尾与归档。</div></div>
+          <div class="expert-item"><div class="n">A7</div><div><h4>埋观测点</h4><p class="why">优化对象必须可测量。</p></div><div class="what">trace / span；把人工介入的等待时间单独计时，别混进模型耗时。</div></div>
+          <div class="expert-item"><div class="n">A8</div><div><h4>做对抗式复核</h4><p class="why">单模型自评几乎总是偏高。</p></div><div class="what">另一个角色专门找错；交叉模型验证；红队用例常驻。</div></div>
+          <div class="expert-item"><div class="n">A9</div><div><h4>设计交接与退出</h4><p class="why">真实工作不是一次会话。</p></div><div class="what">人不在时的心跳、超时、恢复入口、交接清单。</div></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="mono" style="color:var(--lime);margin-bottom:10px">B / 一手素材：从哪拿，不看我整理过的</div>
+        <div class="expert-list">
+          <div class="expert-item"><div class="n">B1</div><div><h4>目标项目源码的四个位置</h4></div><div class="what"><b>调度器</b>、<b>checkpoint</b>、<b>重试</b>、<b>权限检查</b>。这四处决定它能不能当工作台，README 不会写。</div></div>
+          <div class="expert-item"><div class="n">B2</div><div><h4>文档的三页</h4></div><div class="what">Limits、Known issues、Migration。限制页比功能页更能预测你会在哪卡住。</div></div>
+          <div class="expert-item"><div class="n">B3</div><div><h4>issue / PR / CHANGELOG</h4></div><div class="what">失败与修复的原始记录。搜「resume」「stuck」「duplicate」比看 star 有用。</div></div>
+          <div class="expert-item"><div class="n">B4</div><div><h4>自己的运行日志</h4></div><div class="what">本轮 13 次真实模型调用、3 条分支、1 个 bug。下面的数字全部来自这些日志。</div></div>
+          <div class="expert-item"><div class="n">B5</div><div><h4>模型卡与许可证原文</h4></div><div class="what">许可决定能不能商用、能不能改、改了要不要开源。二手总结经常漏掉这一层。</div></div>
+          <div class="expert-item"><div class="n">B6</div><div><h4>领域标准原文</h4></div><div class="what">ISO 9241-210、NHTSA 驾驶员分心指南、车厂 HMI 规范。做座舱交互，这是不可推翻的约束。</div></div>
+          <div class="expert-item"><div class="n">B7</div><div><h4>招聘 JD 原文</h4></div><div class="what">不是面经。JD 是需求方原话，能看出哪些能力是硬门槛、哪些是愿望清单。</div></div>
+        </div>
+
+        <div class="mono" style="color:var(--lime);margin:36px 0 10px">C / 具体方法与工具</div>
+        <div class="grid-2" style="gap:20px">
+          <ul class="small" style="margin:0;padding-left:18px;line-height:2">
+            <li><b>Eval-first</b>：评分卡 + LLM-as-judge + 人工校准（算 Kappa）</li>
+            <li><b>故障注入</b>：超时 / 断网 / 限流 / 工具报错 / 上下文溢出</li>
+            <li><b>可复现</b>：容器 + lockfile + seed + prompt 版本</li>
+            <li><b>观测</b>：OpenTelemetry、trace 树、结构化日志</li>
+          </ul>
+          <ul class="small" style="margin:0;padding-left:18px;line-height:2">
+            <li><b>状态与幂等</b>：checkpoint、幂等键、outbox</li>
+            <li><b>实验设计</b>：配对比较、消融、最小可检测效应</li>
+            <li><b>成本核算</b>：$/通过样本，而不是 $/token</li>
+            <li><b>决策规则</b>：预注册判据 + 停止规则</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="spec reveal">
+      <div class="spec-head"><span>D / 重写后的需求 · SPEC v2</span><span class="tag tag--lime">更深，不是更长</span></div>
+      <div class="spec-body">
+        <h4>可恢复的本地任务台：模型可路由、任务可交接、失败可续跑</h4>
+        <p class="small" style="margin:0 0 18px">一句话：用一条能复现的链路，证明「分配 → 执行 → 审查 → 超时恢复 → 人工退回」五步都成立，且不重复执行。</p>
+        <div class="spec-row"><div class="k">目标</div><div class="v">在本地客户端里管理远程模型与本地模型，让多个智能体的任务可被观察、审查、中断、恢复。</div></div>
+        <div class="spec-row"><div class="k">非目标</div><div class="v">不做通用聊天 UI；不自研推理；不以「智能体数量」作为指标；不追求一次跑通所有模型。</div></div>
+        <div class="spec-row"><div class="k">统一样本</div><div class="v">12 页脱敏座舱 HMI 需求 + 3 张线框 → 3 个方案 + 4 维评分（认知负荷 / 误触 / 紧急容错 / 分心风险）+ 风险清单 + 变更记录。</div></div>
+        <div class="spec-row"><div class="k">交付物</div><div class="v"><b>①</b> 运行记录（模型、耗时、重试）<b>②</b> 产物文件（含 schema）<b>③</b> 恢复演示 <b>④</b> 一页决策备忘。</div></div>
+        <div class="spec-row"><div class="k">验收判据</div><div class="v"><ul>
+          <li>同一输入两次运行，方案差异可解释，评分差 ≤ 1 分</li>
+          <li>注入超时后恢复，上游节点执行次数 = 1</li>
+          <li>人工退回后产物保留，且不产生重复文件</li>
+          <li>每个结论能追到 trace 或文件行号</li>
+          <li>冷启动到首个产物 ≤ 10 分钟（本机）</li>
+        </ul></div></div>
+        <div class="spec-row"><div class="k">证据等级</div><div class="v">A 实测 / B 源码或文档 / C 官方演示 / D 待核验。本页结论至少 B；核心机制必须 A。</div></div>
+        <div class="spec-row"><div class="k">时间盒</div><div class="v">2 天。第一天打通链路，第二天只做故障注入。</div></div>
+        <div class="spec-row"><div class="k">停止条件</div><div class="v">连续两次故障注入无法复现同一失效模式 → 停，先修观测，不继续加功能。</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 02 分层 ================= -->
+<section class="band" id="tiers">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>02</b>TIERS</div>
+      <div>
+        <h2 class="sec-title">同一件事，四种<em>用法</em></h2>
+        <p class="sec-desc">年薪越高，AI 承担的「执行」比例越低，「反证与推演」比例越高。人始终守着三样东西：目标函数、价值判断、风险底线。下面的百分比不是精确统计，是这四档工作方式的相对结构。</p>
+      </div>
+    </div>
+
+    <div class="tier-tabs" role="tablist" aria-label="年包分层">
+      <button class="tier-tab" role="tab" aria-selected="true" data-tier="t1">30–80 万<b>效率放大器</b></button>
+      <button class="tier-tab" role="tab" aria-selected="false" data-tier="t2">100–300 万<b>自动实验台</b></button>
+      <button class="tier-tab" role="tab" aria-selected="false" data-tier="t3">500 万–千万<b>假设生成器</b></button>
+      <button class="tier-tab" role="tab" aria-selected="false" data-tier="t4">上亿<b>决策沙盘</b></button>
+    </div>
+
+    <div class="tier-panel is-on" id="t1" role="tabpanel">
+      <div class="tier-body">
+        <div>
+          <div class="tier-role">成熟算法 / AI 后端 / 资深产品 / HMI 交互</div>
+          <h3 class="tier-title">把吞吐量拉满，但方案框架和验收仍然自己来</h3>
+          <p>这一档最容易被误用：直接让 AI 出最终方案，省掉了验证，也省掉了判断力。可用姿势是「人定框架，AI 填细节，人全量验收」。产出从「一份方案」变成「多组可比较的实验」。</p>
+          <div class="split">
+            <div><h5>AI 做</h5><ul><li>原型代码、调试、读论文摘要</li><li>基线方案、测试用例、实验日志</li><li>可视化、PRD 初稿、需求拆解</li></ul></div>
+            <div><h5>人做</h5><ul><li>方案框架与指标取舍</li><li>全量审核、跑测试、埋 case</li><li>风险判断与对外承诺</li></ul></div>
+          </div>
+          <div class="tier-action">本周动作：挑一个任务写 5 条判据，让 AI 按判据自评，你只改「裁判」本身。</div>
+        </div>
+        <div>
+          <div class="bars">
+            <div class="bar-row"><span>执行</span><div class="bar"><i style="width:82%"></i></div><span>82</span></div>
+            <div class="bar-row"><span>反证</span><div class="bar"><i class="amber" style="width:26%"></i></div><span>26</span></div>
+            <div class="bar-row"><span>决策</span><div class="bar"><i class="amber" style="width:22%"></i></div><span>22</span></div>
+          </div>
+          <div class="tier-map"><svg viewBox="0 0 360 170" aria-label="30 万档：AI 在执行环，人守验收口">
+            <rect x="10" y="20" width="96" height="44" class="box"/><text x="58" y="40" text-anchor="middle" class="lbl">AI 生成</text><text x="58" y="54" text-anchor="middle" class="sub">多版候选</text>
+            <rect x="134" y="20" width="96" height="44" class="box"/><text x="182" y="40" text-anchor="middle" class="lbl">AI 自检</text><text x="182" y="54" text-anchor="middle" class="sub">测试/清单</text>
+            <rect x="258" y="20" width="92" height="44" class="box hot"/><text x="304" y="40" text-anchor="middle" class="lbl">人验收</text><text x="304" y="54" text-anchor="middle" class="sub">全量</text>
+            <path d="M106 42 H130" class="edge"/><path d="M230 42 H254" class="edge"/>
+            <path d="M304 64 V112 H182 V64" class="edge dash"/><text x="240" y="126" class="cap">退回重做</text>
+            <text x="12" y="152" class="cap">人只做最后一关，吞吐变大，判断力不变</text>
+          </svg></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tier-panel" id="t2" role="tabpanel">
+      <div class="tier-body">
+        <div>
+          <div class="tier-role">核心算法 / 模型训练 / 高级研究 / 垂直负责人</div>
+          <h3 class="tier-title">把实验跑成流水线，人只解读失败</h3>
+          <p>这一档的分水岭不是会不会调模型，而是有没有自己的评估集。有了评估集，消融、扫参、复现论文才能批量跑；没有评估集，再多 GPU 也只是在换随机种子。</p>
+          <div class="split">
+            <div><h5>AI 做</h5><ul><li>拉论文、复现代码、跑消融</li><li>扫超参、采集指标、画对比图</li><li>LLM-as-judge 做定性打分</li></ul></div>
+            <div><h5>人做</h5><ul><li>选方向、设计假设</li><li>解读失败案例、判断是否值得加算力</li><li>维护评估集的可信度</li></ul></div>
+          </div>
+          <div class="tier-action">本周动作：人工标 20 条作为金标，再让模型对齐；算一次一致性，低于 0.6 就先修评分卡。</div>
+        </div>
+        <div>
+          <div class="bars">
+            <div class="bar-row"><span>执行</span><div class="bar"><i style="width:62%"></i></div><span>62</span></div>
+            <div class="bar-row"><span>反证</span><div class="bar"><i class="amber" style="width:54%"></i></div><span>54</span></div>
+            <div class="bar-row"><span>决策</span><div class="bar"><i class="amber" style="width:44%"></i></div><span>44</span></div>
+          </div>
+          <div class="tier-map"><svg viewBox="0 0 360 170" aria-label="百万档：实验循环自动跑">
+            <rect x="10" y="18" width="80" height="40" class="box"/><text x="50" y="36" text-anchor="middle" class="lbl">假设</text><text x="50" y="49" text-anchor="middle" class="sub">人</text>
+            <rect x="112" y="18" width="80" height="40" class="box"/><text x="152" y="36" text-anchor="middle" class="lbl">批量实验</text><text x="152" y="49" text-anchor="middle" class="sub">AI</text>
+            <rect x="214" y="18" width="80" height="40" class="box"/><text x="254" y="36" text-anchor="middle" class="lbl">评估集</text><text x="254" y="49" text-anchor="middle" class="sub">AI+人</text>
+            <rect x="316" y="18" width="34" height="40" class="box hot"/><text x="333" y="36" text-anchor="middle" class="lbl">解读</text><text x="333" y="49" text-anchor="middle" class="sub">人</text>
+            <path d="M90 38 H108" class="edge"/><path d="M192 38 H210" class="edge"/><path d="M294 38 H312" class="edge"/>
+            <path d="M333 58 V96 H152 V62" class="edge dash"/><text x="220" y="110" class="cap">失败案例回流成新假设</text>
+            <text x="12" y="146" class="cap">循环转起来之后，人的时间只花在红色节点上</text>
+          </svg></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tier-panel" id="t3" role="tabpanel">
+      <div class="tier-body">
+        <div>
+          <div class="tier-role">顶尖研究员 / 实验室技术负责人 / 首席科学家</div>
+          <h3 class="tier-title">造标尺，而不是在别人的标尺上拿高分</h3>
+          <p>这一档的产出常常是「一个新的评估范式」：别人还在刷旧指标时，他定义了什么算好。AI 在这里的角色从执行者变成对手——专门攻击自己的路线，推演失败路径。</p>
+          <div class="split">
+            <div><h5>AI 做</h5><ul><li>生成新基准候选与压力测试集</li><li>红队攻击、失效路径推演</li><li>自改进循环的日常运转</li></ul></div>
+            <div><h5>人做</h5><ul><li>定义什么问题值得做</li><li>创造标尺、决定资源投向</li><li>叫停错误路线、承担判断后果</li></ul></div>
+          </div>
+          <div class="tier-action">本周动作：给每个决策附一份「反方简报」——最强反证、最坏情景、可观测的 kill 信号。</div>
+        </div>
+        <div>
+          <div class="bars">
+            <div class="bar-row"><span>执行</span><div class="bar"><i style="width:34%"></i></div><span>34</span></div>
+            <div class="bar-row"><span>反证</span><div class="bar"><i class="amber" style="width:84%"></i></div><span>84</span></div>
+            <div class="bar-row"><span>决策</span><div class="bar"><i class="amber" style="width:76%"></i></div><span>76</span></div>
+          </div>
+          <div class="tier-map"><svg viewBox="0 0 360 170" aria-label="千万档：AI 作为红队">
+            <rect x="8" y="18" width="104" height="44" class="box hot"/><text x="60" y="37" text-anchor="middle" class="lbl">路线假设</text><text x="60" y="52" text-anchor="middle" class="sub">人定义</text>
+            <rect x="136" y="18" width="96" height="44" class="box"/><text x="184" y="37" text-anchor="middle" class="lbl">红队攻击</text><text x="184" y="52" text-anchor="middle" class="sub">AI 找漏洞</text>
+            <rect x="256" y="18" width="96" height="44" class="box"/><text x="304" y="37" text-anchor="middle" class="lbl">新标尺</text><text x="304" y="52" text-anchor="middle" class="sub">人拍板</text>
+            <path d="M112 40 H132" class="edge"/><path d="M232 40 H252" class="edge"/>
+            <path d="M184 62 V104" class="edge dash"/><text x="192" y="96" class="cap">失效路径清单</text>
+            <rect x="136" y="108" width="96" height="34" class="box"/><text x="184" y="129" text-anchor="middle" class="lbl">继续 / 叫停</text>
+            <text x="8" y="162" class="cap">AI 的任务是让路线更难被留下，而不是更好看</text>
+          </svg></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tier-panel" id="t4" role="tabpanel">
+      <div class="tier-body">
+        <div>
+          <div class="tier-role">基座负责人 / 实验室创始人 / 路线操盘人</div>
+          <h3 class="tier-title">不是用 AI 干活，是用 AI 下注</h3>
+          <p>这个层级不优化 token，优化的是机会成本：几亿算力、几十人团队、六个月窗口。AI 给的是多情景压力测试与反方论点，下注仍然是人，且要承担不对称后果。</p>
+          <div class="split">
+            <div><h5>AI 做</h5><ul><li>多路线概率分布与情景模拟</li><li>竞品、监管、算力供给的推演</li><li>资源分配的压力测试</li></ul></div>
+            <div><h5>人做</h5><ul><li>选择下注哪条路线</li><li>承担失败的不对称后果</li><li>设定「什么信号出现就撤」</li></ul></div>
+          </div>
+          <div class="tier-action">本周动作：把主线写成 3 个可失效假设，每个配 1 个 kill 信号与检查日。</div>
+        </div>
+        <div>
+          <div class="bars">
+            <div class="bar-row"><span>执行</span><div class="bar"><i style="width:16%"></i></div><span>16</span></div>
+            <div class="bar-row"><span>反证</span><div class="bar"><i class="amber" style="width:92%"></i></div><span>92</span></div>
+            <div class="bar-row"><span>决策</span><div class="bar"><i class="amber" style="width:96%"></i></div><span>96</span></div>
+          </div>
+          <div class="tier-map"><svg viewBox="0 0 360 170" aria-label="上亿档：沙盘推演">
+            <rect x="8" y="16" width="100" height="40" class="box"/><text x="58" y="34" text-anchor="middle" class="lbl">路线 A</text><text x="58" y="48" text-anchor="middle" class="sub">p=0.42</text>
+            <rect x="8" y="64" width="100" height="40" class="box"/><text x="58" y="82" text-anchor="middle" class="lbl">路线 B</text><text x="58" y="96" text-anchor="middle" class="sub">p=0.31</text>
+            <rect x="8" y="112" width="100" height="40" class="box"/><text x="58" y="130" text-anchor="middle" class="lbl">路线 C</text><text x="58" y="144" text-anchor="middle" class="sub">p=0.27</text>
+            <rect x="150" y="52" width="76" height="64" class="box"/><text x="188" y="78" text-anchor="middle" class="lbl">沙盘</text><text x="188" y="94" text-anchor="middle" class="sub">AI 推演</text>
+            <rect x="262" y="52" width="90" height="64" class="box hot"/><text x="307" y="78" text-anchor="middle" class="lbl">下注</text><text x="307" y="94" text-anchor="middle" class="sub">人 / 不可逆</text>
+            <path d="M108 36 H146 V58" class="edge"/><path d="M108 84 H146" class="edge"/><path d="M108 132 H146 V110" class="edge"/>
+            <path d="M226 84 H258" class="edge"/>
+            <text x="150" y="150" class="cap">AI 只给分布，不给结论</text>
+          </svg></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap" style="margin-top:48px">
+      <table>
+        <thead><tr><th>同一任务</th><th>30–80 万</th><th>100–300 万</th><th>500 万–千万</th><th>上亿</th></tr></thead>
+        <tbody>
+          <tr><td><strong>输入</strong></td><td>一份需求</td><td>一个可证伪的假设</td><td>一个没人定义过的问题</td><td>一个窗口期与资源包</td></tr>
+          <tr><td><strong>AI 动作</strong></td><td>生成多版、自检</td><td>批量跑实验、采指标</td><td>红队攻击、造新基准</td><td>情景模拟、反方论证</td></tr>
+          <tr><td><strong>人的动作</strong></td><td>验收、排坑</td><td>解读失败、选方向</td><td>造标尺、叫停</td><td>下注、承担后果</td></tr>
+          <tr><td><strong>产出</strong></td><td>可交付方案</td><td>可复现的指标提升</td><td>新评估范式</td><td>路线与资源分配</td></tr>
+          <tr><td><strong>失败代价</strong></td><td>返工一天</td><td>浪费一轮算力</td><td>团队半年空转</td><td>错失代差</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">说明：分档沿用你给的区间；百分比是结构性示意，不是薪酬统计。上亿量级全球仅数百人，此处只讨论工作方式，不讨论个体。</p>
+  </div>
+</section>
+<!-- ================= 引文 ================= -->
+<section class="band quote" id="quote">
+  <div class="wrap quote-in">
+    <div class="sec-no"><b>·</b>NOTE</div>
+    <div>
+      <blockquote>薪资越高，AI 承担的执行比例越低；人守住的不是技能，<em>是目标函数</em>。</blockquote>
+      <cite>02 章小结 —— 四档的差别不在工具，在谁承担后果。</cite>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 03 排名 ================= -->
+<section class="band band--paper" id="ranking">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>03</b>RANKING</div>
+      <div>
+        <h2 class="sec-title">二十个，<em>按能不能替你干活</em>排</h2>
+        <p class="sec-desc">不是按 star 排。业务适配占四成：它能不能承接「分配 → 执行 → 审查 → 恢复」里的至少两步。star 只在同分时当参考。</p>
+      </div>
+    </div>
+
+    <div class="grid-2" style="gap:40px;margin-bottom:36px">
+      <div>
+        <div class="mono" style="margin-bottom:8px">检索记录</div>
+        <p class="small" style="margin:0 0 14px">日期 <b>2026-12-14</b>；GitHub REST API 与仓库原文；14 组中英文查询，去重后 158 个候选，逐个精校 61 个，入选 20 个。查询词按「主题 + 真实交付物 + 自动化动作」组合，不是单词堆叠。</p>
+        <div class="filters" style="margin:0">
+          <span class="tag">agent orchestration framework</span>
+          <span class="tag">multi-agent framework LLM</span>
+          <span class="tag">local LLM desktop client</span>
+          <span class="tag">agent observability tracing</span>
+          <span class="tag">workflow engine durable execution</span>
+          <span class="tag">agent sandbox computer use</span>
+          <span class="tag">模型 编排 智能体</span>
+          <span class="tag">AI 工作流 自动化</span>
+        </div>
+        <p class="note">纳入范围：可在本地或自托管运行；有任务对象或执行记录；2026 年仍有提交；许可证明确（自定义许可单独标注）。排除：纯 awesome 列表、教程、模型权重、无代码的 SaaS 官网。</p>
+      </div>
+      <div>
+        <div class="mono" style="margin-bottom:8px">评分口径（可复算）</div>
+        <div class="bars" style="border-top:1px solid var(--line);padding-top:14px">
+          <div class="bar-row"><span>业务适配 40%</span><div class="bar"><i style="width:40%"></i></div><span>40</span></div>
+          <div class="bar-row"><span>本地/远程 30%</span><div class="bar"><i style="width:30%"></i></div><span>30</span></div>
+          <div class="bar-row"><span>追踪恢复 20%</span><div class="bar"><i style="width:20%"></i></div><span>20</span></div>
+          <div class="bar-row"><span>维护许可 10%</span><div class="bar"><i style="width:10%"></i></div><span>10</span></div>
+        </div>
+        <p class="small" style="margin:14px 0 0">总分 = 适配×0.4 + 协同×0.3 + 追踪×0.2 + 维护×0.1。四个分项均为 0–100，分数写在 <span class="mono">assets/data.js</span> 里，可直接改权重重算。</p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table id="rankTable">
+        <thead>
+          <tr><th>#</th><th>项目 / 定位</th><th>适配 40</th><th>协同 30</th><th>追踪 20</th><th>维护 10</th><th>总分</th><th>Stars</th><th>许可</th><th>证据</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="note">Stars 为 2026-12-14 API 返回值，仅作同分参考。证据等级：<span class="tag tag--lime">实测</span> 本轮亲自运行；<span class="tag tag--jade">演示</span> 官方演示可见；<span class="tag">文档</span> 源码/文档可见；<span class="tag tag--amber">受限</span> 环境不满足、未亲跑（已写复现步骤）；<span class="tag tag--rust">待核验</span> 未取得直接证据。</p>
+  </div>
+</section>
+
+<!-- ================= 04 图解 ================= -->
+<section class="band" id="atlas">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>04</b>ATLAS</div>
+      <div>
+        <h2 class="sec-title">逐个拆：<em>它把哪一步接走了</em></h2>
+        <p class="sec-desc">二十张机制图按源码与文档重绘，不是官方架构图。每张都回答四件事：客户端在哪跑、推理在哪发生、智能体怎么交接、原始数据和产物存在哪。图下是可直接粘贴的试跑指令与通过条件。</p>
+      </div>
+    </div>
+
+    <div class="filters" id="atlasFilters" role="group" aria-label="按层筛选">
+      <button class="is-on" data-layer="all">全部 20</button>
+      <button data-layer="工作台">工作台 2</button>
+      <button data-layer="客户端">客户端 3</button>
+      <button data-layer="编排">编排 5</button>
+      <button data-layer="运行时">运行时 4</button>
+      <button data-layer="自动化">自动化 2</button>
+      <button data-layer="耐久">耐久 1</button>
+      <button data-layer="观测">观测 1</button>
+      <button data-layer="模型接入">模型接入 2</button>
+    </div>
+
+    <div class="atlas" id="atlasList"></div>
+
+    <div class="spec" style="margin-top:44px">
+      <div class="spec-head"><span>未验证清单 / 为什么没跑</span><span class="tag tag--amber">4 项</span></div>
+      <div class="spec-body">
+        <div class="spec-row"><div class="k">Paperclip</div><div class="v">要求 Node.js <b>24.11+</b>，本机 22.12；未降级系统 Node。<b>复现</b>：装 Node 24 后 <span class="mono">pnpm install && pnpm dev</span>，看 :3100 是否出现组织图与成本栏。</div></div>
+        <div class="spec-row"><div class="k">OpenHands</div><div class="v">同样要求 Node 24+；Docker 守护进程未启动，容器路径也不可用。<b>复现</b>：Node 24 下 <span class="mono">agent-canvas</span>，验证多后端切换。</div></div>
+        <div class="spec-row"><div class="k">Orca</div><div class="v">桌面 GUI（brew cask），无头环境无法完成「建 bot → 看并行 workspace」的交互验证。<b>复现</b>：安装后按通过条件手测。</div></div>
+        <div class="spec-row"><div class="k">n8n</div><div class="v">2.x 要求 Node <b>≥24</b>，本机 22.12；<span class="mono">npx n8n</span> 因 EBADENGINE 退出。改用 Docker 镜像即可绕开。<b>复现</b>：<span class="mono">docker run -it --rm -p 5678:5678 docker.n8n.io/n8nio/n8n</span>。</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 05 分支 ================= -->
+<section class="band" id="branches">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>05</b>BRANCHES</div>
+      <div>
+        <h2 class="sec-title">三条路径：<em>正常、超时、退回</em></h2>
+        <p class="sec-desc">不是示意图。下面这条链在 2026-12-14 用本机 qwen2.5-coder:7b 真实跑过，日志逐行贴出。第三条路径一开始是断的，补上条件边后重跑才通过——这段过程也保留。</p>
+      </div>
+    </div>
+
+    <div class="player reveal" id="player">
+      <div class="player-top">
+        <div class="player-tabs" role="tablist" aria-label="分支">
+          <button class="is-on" data-branch="normal" role="tab" aria-selected="true">正常执行</button>
+          <button data-branch="timeout" role="tab" aria-selected="false">模型超时</button>
+          <button data-branch="reject" role="tab" aria-selected="false">人工退回</button>
+        </div>
+        <div class="player-clock"><span id="pClock">T+0.0s</span> · <span id="pMode">实测</span></div>
+      </div>
+      <div class="player-stage">
+        <svg viewBox="0 0 760 360" id="pSvg" aria-label="任务状态机">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="rgba(233,229,218,0.4)"/>
+            </marker>
+            <marker id="arrowLime" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#c9f05c"/>
+            </marker>
+          </defs>
+          <g class="flow">
+            <rect class="box" id="n-ingest" x="24" y="150" width="96" height="52"/>
+            <text class="lbl" x="72" y="174" text-anchor="middle">输入</text>
+            <text class="sub" x="72" y="190" text-anchor="middle">12 页需求</text>
+
+            <rect class="box" id="n-allocate" x="152" y="150" width="96" height="52"/>
+            <text class="lbl" x="200" y="174" text-anchor="middle">allocate</text>
+            <text class="sub" x="200" y="190" text-anchor="middle">选模型</text>
+
+            <rect class="box" id="n-draft" x="280" y="150" width="96" height="52"/>
+            <text class="lbl" x="328" y="174" text-anchor="middle">draft</text>
+            <text class="sub" x="328" y="190" text-anchor="middle">生成候选</text>
+
+            <rect class="box" id="n-review" x="408" y="150" width="96" height="52"/>
+            <text class="lbl" x="456" y="174" text-anchor="middle">review</text>
+            <text class="sub" x="456" y="190" text-anchor="middle">四维评分</text>
+
+            <rect class="box" id="n-gate" x="536" y="150" width="96" height="52"/>
+            <text class="lbl" x="584" y="170" text-anchor="middle">human_gate</text>
+            <text class="sub" x="584" y="186" text-anchor="middle">interrupt</text>
+
+            <rect class="box" id="n-final" x="664" y="150" width="72" height="52"/>
+            <text class="lbl" x="700" y="174" text-anchor="middle">finalize</text>
+            <text class="sub" x="700" y="190" text-anchor="middle">落盘</text>
+
+            <path class="edge" id="e1" d="M120 176 H148" marker-end="url(#arrow)"/>
+            <path class="edge" id="e2" d="M248 176 H276" marker-end="url(#arrow)"/>
+            <path class="edge" id="e3" d="M376 176 H404" marker-end="url(#arrow)"/>
+            <path class="edge" id="e4" d="M504 176 H532" marker-end="url(#arrow)"/>
+            <path class="edge" id="e5" d="M632 176 H660" marker-end="url(#arrow)"/>
+
+            <path class="edge" id="e-retry" d="M584 150 V104 H328 V146" marker-end="url(#arrowLime)" stroke="#c9f05c"/>
+            <text class="cap" x="352" y="96" fill="#c9f05c">退回：归档 v1 → 重做（已接线，实测）</text>
+
+            <path class="edge dash" id="e-recover" d="M432 202 V268 H490 V206" marker-end="url(#arrow)"/>
+            <text class="cap" x="300" y="292">超时恢复：只重跑 review，draft 不重放</text>
+
+            <rect x="24" y="252" width="224" height="56" fill="none" stroke="rgba(233,229,218,0.18)" stroke-dasharray="2 4"/>
+            <text class="cap" x="36" y="274">checkpoint（SQLite）</text>
+            <text class="sub" x="36" y="292">每步状态 + 产物 + 审核结论</text>
+
+            <rect x="664" y="34" width="72" height="46" fill="none" stroke="rgba(233,229,218,0.18)" stroke-dasharray="2 4"/>
+            <text class="cap" x="700" y="54" text-anchor="middle">产物</text>
+            <text class="sub" x="700" y="70" text-anchor="middle">JSON + 行号</text>
+            <path class="edge dash" d="M700 150 V84" marker-end="url(#arrow)"/>
+          </g>
+        </svg>
+        <div class="player-log" id="pLog" aria-live="polite"></div>
+      </div>
+      <div class="player-foot">
+        <button class="btn btn--solid" id="pPlay">播放</button>
+        <button class="btn" id="pReset">重置</button>
+        <span class="player-hint" id="pHint">正常路径：实测。耗时取自 run-normal3。</span>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:44px">
+      <div>
+        <div class="mono" style="color:var(--lime);margin-bottom:12px">实测记录 / 原始输出（节选）</div>
+        <div class="cmd" style="white-space:pre-wrap"># 正常路径：进程 A 停在人工闸门
+{"phase":"paused_at_human_gate",
+ "audit":[{"node":"allocate","ms":0},
+          {"node":"draft","model":"qwen2.5-coder:7b","ms":4399,"chars":141},
+          {"node":"review","model":"qwen2.5-coder:7b","ms":4692}],
+ "secs":9.1}
+
+# 进程 B 恢复：人批准
+{"phase":"resumed","resume_from":["human_gate"],
+ "had_interrupt":true,
+ "audit_after":["allocate","draft","review","human_gate","finalize"],
+ "upstream_rerun":0,"verdict":"approve","draft_kept":true}
+
+# 故障注入：review 抛 TimeoutError
+{"phase":"error","error":"TimeoutError: injected...",
+ "next":["review"],
+ "audit":[{"node":"draft","ms":4315,"chars":143}],
+ "has_draft":true,"secs":4.3}
+
+# 恢复后：draft 未重放
+{"resume_from":["review"],"upstream_rerun":0,
+ "audit_after":["allocate","draft","review"]}
+
+# 人工退回：补条件边后重跑
+{"nodes":["allocate","draft","review","human_gate",
+          "revise","draft","review","human_gate","finalize"],
+ "revise_runs":1,"draft_runs":2,
+ "archived":["artifacts/run-reject-v1.json"],
+ "revision":1,"verdict":"approve"}</div>
+      </div>
+      <div>
+        <div class="mono" style="color:var(--lime);margin-bottom:12px">实测暴露的三件事</div>
+        <p class="small"><b style="color:var(--text)">① 恢复入口判错会重入节点。</b>第一次我用 <span class="mono">snap.next</span> 判断「是否在中断态」，结果 next 仍返回 <span class="mono">['human_gate']</span>，程序把恢复当成空跑，节点又执行了一遍。改成判断 <span class="mono">snap.interrupts</span> 后才正确。这不是文档里的显眼示例，是线上会重复扣费的那类 bug。</p>
+        <p class="small"><b style="color:var(--text)">② 「人工退回」第一版根本没接线。</b>human_gate 只把 approve/reject 写进状态，边是无条件的，reject 也会流向 finalize。补上条件边后重跑：<span class="mono">reject → revise（归档 v1）→ draft → review → 再次人工</span>。实测节点序列 <span class="mono">draft ×2 / revise ×1 / finalize ×1</span>，v1 文件保留，最终 <span class="mono">revision=1</span>、草稿 112 字。退回后重做是预期内的重复；不重复的是超时恢复。</p>
+        <p class="small"><b style="color:var(--text)">③ 「有条件边」和「有检查点」是两件事。</b>检查点保证不丢状态，条件边保证状态走对路。只做前者，reject 会被静默当成 approve 落盘——界面一切正常，产物却是错的。这类错误不会被测试发现，只会被使用发现。</p>
+        <p class="note" style="border:0;padding:0">这就是为什么「通过标准」必须写在跑之前：如果只看界面，这条链路看起来是全通的。</p>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ================= 06 第一性原理盘问 ================= -->
+<section class="band band--paper" id="first">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>06</b>FIRST PRINCIPLES</div>
+      <div>
+        <h2 class="sec-title">八个问题，<em>逼出真需求</em></h2>
+        <p class="sec-desc">这套盘问不是让你更努力，是让你少做。每一问都落到「删什么、留什么、何时上工具」。</p>
+      </div>
+    </div>
+
+    <div class="qa">
+      <div class="qa-item"><div class="qno">Q1</div><div>
+        <h4>哪些是行业惯例，哪些是历史习惯而非客观真理？</h4>
+        <p><b>惯例（可改）：</b>作品集必须三个案例、AI 产品必须有聊天框、工作台必须有看板、多智能体一定更强、提示词要写很长。<b>客观约束（不可推翻）：</b>人的评审带宽有限；token 成本随轮次线性增长；权限越大破坏力越大；状态不落盘就无法恢复；7B 模型单 token 生成速度有物理上限。</p>
+        <div class="verdict">判断：<b>把「多智能体」当目标是惯例；把「可恢复」当目标是约束。</b>前者可以砍，后者不能省。</div>
+      </div></div>
+
+      <div class="qa-item"><div class="qno">Q2</div><div>
+        <h4>这件事的基础构成单元是什么？基础成本多少？溢价在哪？</h4>
+        <p>最小单元是一次「生成—评审」循环：1 次模型调用 + 1 次判断 + 1 份产物 + 1 条状态记录。本机 7B 的成本约等于电费（实测单次 4.3–8.7 秒）；远端同级别约 $0.002–0.01/次，闭源旗舰约 $0.02–0.10/次（量级估算，随上下文长度浮动）。</p>
+        <p><b>溢价在三处：</b>省掉集成的席位费、承担责任的咨询费、以及「别人已经踩过坑」的模板费。前两项你付钱买时间，第三项你付钱买的是别人的失败记录——本站就是第三项的免费版。</p>
+        <div class="verdict">判断：<b>先把单次循环成本压到可忽略，再谈多智能体。</b>否则只是把贵的东西跑得更快。</div>
+      </div></div>
+
+      <div class="qa-item"><div class="qno">Q3</div><div>
+        <h4>需求是谁的？原始问题还存在吗？哪些可以直接删掉？</h4>
+        <p>原始问题不是「我要一个工作台」，是「我需要让判断变得可验证，并且在被打断后不用重来」。前者会导出一堆功能，后者只导出四件事：状态、产物、审批、追踪。</p>
+        <p><b>可以直接删：</b>情报收集（改成有具体岗位再搜）、多智能体数量指标、自建 UI 皮肤、跨平台同步、视频拍摄。删掉这些，主线时间多出约 40%。</p>
+        <div class="verdict">判断：<b>剩下的是「一条能复现的链路 + 一份能给人看的记录」。</b>其余都是加分项，不是前置条件。</div>
+      </div></div>
+
+      <div class="qa-item"><div class="qno">Q4</div><div>
+        <h4>如果规模极大，问题还存在吗？从零重做会怎么做？</h4>
+        <p>规模上去后，生成不再是瓶颈，评审与权限才是。一千个任务同时跑，问题变成：谁批准、谁负责、失败怎么定位、成本算在谁头上。这时 SQLite + 单进程会先死，不是模型先死。</p>
+        <p><b>从零重做：</b>事件日志（append-only）+ 队列 + 对象存储 + 幂等键，客户端只做视图。参考 Temporal 的事件历史与 LangGraph 的 checkpointer，但不要把两者都塞进第一版。</p>
+        <div class="verdict">判断：<b>现在这版的架构选择（单机 + SQLite）是对的，因为它优化的是「两周内能验证」。</b>规模问题是下一版的事。</div>
+      </div></div>
+
+      <div class="qa-item"><div class="qno">Q5</div><div>
+        <h4>护城河是静态资源，还是迭代与交付能力？对手抄我怎么办？</h4>
+        <p>静态资源（作品图、模板、提示词）一周内会被抄完，而且抄的人不用付你的试错成本。<b>抄不走的是三样：</b>你对领域约束的熟悉（座舱的分心、误触、紧急容错不是通用知识）、你的验证体系（评估集与失败案例库）、以及你交付时的判断记录。</p>
+        <div class="verdict">判断：<b>把「我怎么判断」写进交付物，而不是只放结果图。</b>对手能抄结果，抄不了判断链。</div>
+      </div></div>
+
+      <div class="qa-item"><div class="qno">Q6</div><div>
+        <h4>目标只为赚钱还是创造价值？最坏结果是什么？我能接受吗？</h4>
+        <p>如果只为赚钱，最快的路是接外包、做模板、卖课；如果为创造价值，最快的是把一条链路做到别人能复现。这两条路在前三个月几乎不冲突，第四个月开始分叉。</p>
+        <p><b>最坏结果：</b>站点做完没人看，面试官只扫三秒；投入两周，回报为零。这个结果可接受，因为产出的评估集、失败案例库、试跑脚本在下一个项目里还能用——它们是复利资产，不是一次性内容。</p>
+        <div class="verdict">判断：<b>可接受的下限是「资产可复用」，不可接受的是「为了好看而编数据」。</b>后者一次就毁掉可信度。</div>
+      </div></div>
+
+      <div class="qa-item"><div class="qno">Q7</div><div>
+        <h4>优先砍掉哪 30% 冗余？驱动力是什么？危机来了怎么处理？</h4>
+        <p><b>砍：</b>20 个项目里只深读前 5（其余保留表格）；不拍视频，用可播放的状态机代替；不做账号体系与多语言；不追每个项目的最新版本。</p>
+        <p><b>驱动力</b>不是「想学 AI」，是「受不了判断靠感觉」。危机处理只有一条：把当前任务缩到 30 分钟内能完成的一个动作，先恢复动量，再谈方向。</p>
+        <div class="verdict">判断：<b>砍完之后，第一版只需两天。</b>两天做不出来的版本，说明范围仍然太大。</div>
+      </div></div>
+
+      <div class="qa-item"><div class="qno">Q8</div><div>
+        <h4>什么时候才该提速、上工具？</h4>
+        <p>三个信号同时出现才上工具：同一动作每周重复 ≥3 次、错误率稳定可测、失败成本可承受。三者缺一，上工具只是把混乱自动化。</p>
+        <div class="verdict">判断：<b>现在只上两样：checkpoint（状态）与评分卡（判断）。</b>其余等信号。</div>
+      </div></div>
+    </div>
+
+    <div class="spec" style="margin-top:36px">
+      <div class="spec-head"><span>结论 &amp; 行动</span><span class="tag tag--lime">2 天可完成</span></div>
+      <div class="spec-body">
+        <p style="margin:0 0 12px;font-size:15px">把「搭一个万能工作台」改成「跑通一条能复现的恢复链路，并留下证据」。前者是项目，后者是资产。</p>
+        <div class="spec-row"><div class="k">今天</div><div class="v">写下 5 条验收判据；把统一试跑样本固定成一份文件，不再改。</div></div>
+        <div class="spec-row"><div class="k">明天</div><div class="v">注入一次超时，确认上游不重放；把产物 schema 与幂等键写进 README。</div></div>
+        <div class="spec-row"><div class="k">本周</div><div class="v">用同一份样本跑第二个工作台，做配对比较；只比较「恢复」和「交接」两项。</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 07 风险 ================= -->
+<section class="band" id="risks">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>07</b>RISKS</div>
+      <div>
+        <h2 class="sec-title">二十个坑，<em>每个配一个信号</em></h2>
+        <p class="sec-desc">风险清单的价值不在「知道」，在「触发时能认出」。第三列是动作，第四列是判据——没有判据的清单，只是安慰剂。</p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="risk-table">
+        <thead><tr><th>风险</th><th>触发信号（可观测）</th><th>动作</th><th>判据（多久算过关）</th></tr></thead>
+        <tbody>
+          <tr><td><strong>01 信息过载型瘫痪</strong>用看招聘信息代替投递</td><td>连续 3 天浏览 JD &gt; 1 小时，投递 0</td><td>取消日常情报；只在有具体岗位时搜</td><td>每周投递 ≥ 5 个，且不再每日浏览</td></tr>
+          <tr><td><strong>02 完美主义作品集</strong>同一页改 5 轮还不发</td><td>单页修改 &gt; 3 轮，仍无外发链接</td><td>设硬截止：周五前 3 个「够用版」</td><td>截止日有 3 个可投递链接，哪怕粗糙</td></tr>
+          <tr><td><strong>03 城市过度优化</strong>用分析代替试探</td><td>比较两城 &gt; 2 周，零投递</td><td>两边各投 5–8 个，用回复率决定</td><td>两周内拿到 ≥ 3 个真实回复</td></tr>
+          <tr><td><strong>04 薪酬锚定过高</strong>只投理想区间</td><td>投递池 100% 高于目标下限</td><td>拆两层：先入体系，再谈理想薪资</td><td>第一层每周 ≥ 2 场面试</td></tr>
+          <tr><td><strong>05 沉没成本绑定</strong>开场就讲「我从游戏转来」</td><td>自我介绍前 30 秒出现「转型」</td><td>先讲能解决座舱的什么问题</td><td>简历首屏不出现「游戏」二字</td></tr>
+          <tr><td><strong>06 全有或全无</strong>只认 OEM 正编</td><td>投递池只有一类岗位</td><td>接受中间态：供应商 / 外包 / 车载项目</td><td>投递池覆盖 ≥ 3 类组织形态</td></tr>
+          <tr><td><strong>07 工具跳跃症</strong>一个月学三个工具</td><td>30 天内新开 &gt; 2 个工具</td><td>锁定一个，做到完整案例再换</td><td>有一个能演示的完整案例</td></tr>
+          <tr><td><strong>08 确认偏误</strong>只看对自己有利的信息</td><td>收藏夹全是正面案例</td><td>每条招聘记录一条「对我不利」的信息</td><td>每周 ≥ 1 条反面数据入档</td></tr>
+          <tr><td><strong>09 并行项目分散</strong>同时开三条主线</td><td>本周切换项目 &gt; 4 次</td><td>只留 HMI 案例，其余降级到周末</td><td>主线未完前不新开项目</td></tr>
+          <tr><td><strong>10 外部验证依赖</strong>用「感觉准备好了」当进度</td><td>一周内无任何外发动作</td><td>用投递数 + 面试反馈做进度指标</td><td>每周固定投递数达成</td></tr>
+          <tr><td><strong>11 年龄焦虑放大</strong>反复算「还剩几年」</td><td>一周内 3 次以上自我盘问</td><td>改成「还有 2–3 年系统转型」，以 90 天为单位</td><td>每 90 天只看 3 个指标：投递、面试、案例</td></tr>
+          <tr><td><strong>12 低估量产与组织经验</strong>只讲工具会用</td><td>案例里没有约束条件</td><td>每个案例补：硬件限制、跨部门、版本迭代</td><td>每个案例 ≥ 1 条跨部门约束</td></tr>
+          <tr><td><strong>13 机会成本恐惧</strong>新东西一出就想转</td><td>一周内 2 次想改主线</td><td>先问「是否优先于当前主线」，否则记入「下周再看」</td><td>新方向进入清单而非立刻启动</td></tr>
+          <tr><td><strong>14 短期可量化偏好</strong>只做能立刻出图的活</td><td>连续 5 天无「不可见进度」</td><td>每天一个不可见动作：写交互说明 / 复盘</td><td>每周 ≥ 5 次不可见进度记录</td></tr>
+          <tr><td><strong>15 自我叙事固化</strong>标题是「游戏设计师的 HMI 尝试」</td><td>标题含身份，不含问题</td><td>改成问题导向：如何在座舱做状态切换与反馈</td><td>标题含「场景 + 问题」两要素</td></tr>
+          <tr><td><strong>16 风险规避伪装成准备</strong>一直优化不投</td><td>作品集完成度 &gt; 80% 仍未投</td><td>设完成硬指标：3 案例 + 简历 = 开始投</td><td>达标当天投出第一个</td></tr>
+          <tr><td><strong>17 比较对象错位</strong>对标做了五年的车企设计师</td><td>看完对方作品后自我否定</td><td>对标同背景转型者，看路径不看职位</td><td>找到 3 个同类样本并拆解结构</td></tr>
+          <tr><td><strong>18 AI 能力高估</strong>作品集全是生成物</td><td>无法解释某处为何这样处理</td><td>标注「AI 辅助 + 人工决策」，准备约束解释</td><td>每个 AI 参与部分都有决策说明</td></tr>
+          <tr><td><strong>19 目标漂移</strong>优先级每周都变</td><td>本月目标已改 &gt; 2 次</td><td>一句话目标贴在显眼处，新想法先记录</td><td>本月目标文字未变</td></tr>
+          <tr><td><strong>20 负面自我对话闭环</strong>「还没准备好」</td><td>同一念头一天出现 &gt; 3 次</td><td>立刻做一个最小动作：投一个岗 / 改一页 / 联系一人</td><td>24 小时内完成 1 个动作</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">清单已做去标识处理：不含姓名、年龄、雇主与具体城市。发布版保留结构，个人版本请自行补回具体阈值。</p>
+  </div>
+</section>
+
+<!-- ================= 08 思维模型 ================= -->
+<section class="band band--paper" id="models">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>08</b>MODELS</div>
+      <div>
+        <h2 class="sec-title">用二十个模型<em>核对这个站</em></h2>
+        <p class="sec-desc">不是罗列模型，是拿它们逐条检查内容有没有漏洞。结果是：10 条命中、6 条部分、4 条缺口。缺口已用补充模型补上，补在哪写在第四列。</p>
+      </div>
+    </div>
+
+    <div class="model-grid">
+      <div class="model-row"><h5>01 第一性原理</h5><p>06 章拆到「判断带宽 / token 成本 / 权限」三个不可推翻的事实，再倒推该做什么。</p><div class="verdict-mark v-hit">命中</div></div>
+      <div class="model-row"><h5>02 系统思维</h5><p>把「客户端 / 推理 / 执行」拆成三个位置，并画出超时回流与人工闸门的反馈回路。</p><div class="verdict-mark v-hit">命中</div></div>
+      <div class="model-row"><h5>03 概率思维</h5><p>上亿档用了 p 值示意，100x 给了区间；但没给置信区间与样本量。</p><div class="verdict-mark v-part">部分</div></div>
+      <div class="model-row"><h5>04 复利思维</h5><p>原文只讲一次性产出。缺「哪些资产会滚雪球」——已补：评估集、失败案例库、试跑脚本。</p><div class="verdict-mark v-gap">缺口→补</div></div>
+      <div class="model-row"><h5>05 逆向思维</h5><p>05 章先列失败：超时、退回、重复执行，再谈正常路径。</p><div class="verdict-mark v-hit">命中</div></div>
+      <div class="model-row"><h5>06 二阶思维</h5><p>只推到一阶（并行→评审瓶颈）。二阶是：自动评审→评审通胀→人更不信评分。</p><div class="verdict-mark v-part">部分</div></div>
+      <div class="model-row"><h5>07 机会成本</h5><p>02 章每档写「人不做什么」，06 章列出可删项，都是机会成本视角。</p><div class="verdict-mark v-hit">命中</div></div>
+      <div class="model-row"><h5>08 边际思维</h5><p>09 章按「每加一个杠杆的增量收益」算，而不是算平均吞吐。</p><div class="verdict-mark v-hit">命中</div></div>
+      <div class="model-row"><h5>09 均值回归</h5><p>缺。单次跑分会被当成能力。已补：所有耗时给区间，不给单点。</p><div class="verdict-mark v-gap">缺口→补</div></div>
+      <div class="model-row"><h5>10 帕累托</h5><p>20 选 5 深读；风险清单只保留高杠杆的 20 条；09 章砍 30%。</p><div class="verdict-mark v-hit">命中</div></div>
+      <div class="model-row"><h5>11 奥卡姆剃刀</h5><p>最小实现约 40 行图定义 + 1 张 SQLite 表，没有引入队列与容器。</p><div class="verdict-mark v-hit">命中</div></div>
+      <div class="model-row"><h5>12 证实偏差</h5><p>每条结论标了「可能错在哪」；未验证的 3 项单列，不混进结论。</p><div class="verdict-mark v-hit">命中</div></div>
+      <div class="model-row"><h5>13 认知偏误清单</h5><p>风险清单覆盖锚定、损失厌恶、沉没成本等 6 项，未覆盖可得性与禀赋效应。</p><div class="verdict-mark v-part">部分</div></div>
+      <div class="model-row"><h5>14 峰终定律</h5><p>缺。首屏与末页决定记忆。已补：末页放「怎么验证」，而不是致谢。</p><div class="verdict-mark v-gap">缺口→补</div></div>
+      <div class="model-row"><h5>15 福格模型</h5><p>风险清单的「最小动作」正好对应能力 + 触发，但没写动机来源。</p><div class="verdict-mark v-part">部分</div></div>
+      <div class="model-row"><h5>16 地图不等于疆域</h5><p>所有机制图标注「按源码重绘」，并给出截图出处，不冒充官方架构图。</p><div class="verdict-mark v-hit">命中</div></div>
+      <div class="model-row"><h5>17 能力圈</h5><p>写了非目标，但没写「我不懂的领域」。已补：模型训练细节不在本站结论范围。</p><div class="verdict-mark v-part">部分</div></div>
+      <div class="model-row"><h5>18 囚徒困境</h5><p>缺。多 agent 互审时会合谋放水（都打高分以尽快结束）。已补：交叉模型 + 人工抽检。</p><div class="verdict-mark v-gap">缺口→补</div></div>
+      <div class="model-row"><h5>19 代理问题</h5><p>评审 agent 与被评审 agent 目标不一致时，评分会漂移；05 章用 interrupt 把决定权收回人。</p><div class="verdict-mark v-hit">命中</div></div>
+      <div class="model-row"><h5>20 反脆弱</h5><p>本地兜底路由让远端故障时仍能出结果；但没算兜底质量下降的代价。</p><div class="verdict-mark v-part">部分</div></div>
+    </div>
+
+    <div class="mono" style="margin:36px 0 12px">补强：四个更适合管这类系统的模型</div>
+    <div class="grid-4">
+      <div><h5 style="font-family:var(--serif);font-size:17px;margin:0 0 6px">约束理论 TOC</h5><p class="small" style="margin:0">系统产出由最窄的瓶颈决定。这里的瓶颈是人工评审，不是生成速度。</p></div>
+      <div><h5 style="font-family:var(--serif);font-size:17px;margin:0 0 6px">最小可检测效应</h5><p class="small" style="margin:0">先说多大差异才值得信，再决定跑几次。否则 0.2 秒的提升也会被当成进步。</p></div>
+      <div><h5 style="font-family:var(--serif);font-size:17px;margin:0 0 6px">幂等与状态机</h5><p class="small" style="margin:0">恢复的正确性由「同一操作执行两次的结果」定义，不由日志好看定义。</p></div>
+      <div><h5 style="font-family:var(--serif);font-size:17px;margin:0 0 6px">信号理论</h5><p class="small" style="margin:0">可信度来自 costly signal：可复现脚本比漂亮截图更贵，所以更可信。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 09 100x ================= -->
+<section class="band" id="hundred">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>09</b>100×</div>
+      <div>
+        <h2 class="sec-title">不加资源，<em>上限在哪</em></h2>
+        <p class="sec-desc">对象是这条任务链路，不是整站。基于本轮真实耗时，先算物理下限，再算每个杠杆的增量。结论先说：机器侧 3.4 倍可行，吞吐 8–12 倍可能，单任务延迟 100 倍不可能。不改代码，只给方案。</p>
+      </div>
+    </div>
+
+    <div class="grid-2" style="gap:40px">
+      <div>
+        <div class="mono" style="margin-bottom:10px">基线（run-normal3 / run-timeout）</div>
+        <div class="table-wrap" style="border-top:1px solid var(--line-strong)">
+          <table>
+            <thead><tr><th>环节</th><th>实测</th><th>性质</th></tr></thead>
+            <tbody>
+              <tr><td>allocate 选模型</td><td class="num">0 ms</td><td>规则路由</td></tr>
+              <tr><td>draft 生成</td><td class="num">4.3–8.7 s</td><td>受 token 速度限制</td></tr>
+              <tr><td>review 评审</td><td class="num">4.7–5.2 s</td><td>受 token 速度限制</td></tr>
+              <tr><td>human_gate</td><td class="num">人工</td><td>异步，未计入机器耗时</td></tr>
+              <tr><td>finalize 落盘</td><td class="num">&lt; 10 ms</td><td>本地 IO</td></tr>
+              <tr><td><strong>端到端</strong></td><td class="num"><strong>9.1–13.9 s</strong></td><td>串行三步</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">物理下限：7B 模型在本机约 35–45 tok/s，单次输出约 90 token，理论下限 ≈ 2.0–2.6 s/次。任何「加速」都不能突破这个数，只能减少调用次数或并行。</p>
+      </div>
+      <div>
+        <div class="mono" style="margin-bottom:10px">三个杠杆与增量收益</div>
+        <div class="lever"><div class="ln">L1</div><div><h5>并行生成 3 个候选</h5><p>draft 从串行 3 次变 1 轮并行；评审合并为一次批量调用。</p></div><div class="gain"><b>1.8×</b>端到端</div><div class="valid">验证：p50 9.1→5.0s</div></div>
+        <div class="lever"><div class="ln">L2</div><div><h5>小模型路由 + 难例升级</h5><p>80% 走 7B，20% 难例升级到大模型；成本降，质量需评估集证明。</p></div><div class="gain"><b>−60%</b>成本</div><div class="valid">验证：评分差 ≤1 分</div></div>
+        <div class="lever"><div class="ln">L3</div><div><h5>人工从全量改抽检</h5><p>只审低分与异常样本，抽检 20%；这是吞吐的真正来源，也是最大风险。</p></div><div class="gain"><b>5×</b>吞吐</div><div class="valid">验证：漏检率 &lt;5%</div></div>
+      </div>
+    </div>
+
+    <div class="mathbox" style="margin-top:32px">
+      机器侧：1 / (0.55 + 0.45/1.8) ≈ <b>1.34×</b>（若人工串行）　　并行后机器时间：9.1s → <b>5.0s</b><br />
+      人工异步 + 抽检 20%：吞吐 1 / (0.2 + 0.8×0.35) ≈ <b>2.2×</b>　叠加 L1：≈ <b>3.4×</b><br />
+      若把「每任务一次审批」改成「每 10 任务一次批次审批」：吞吐上限 ≈ <b>8–12×</b>（取决于漏检成本）<br />
+      单任务端到端 100×：需要单次生成 &lt; 0.1s，<b>物理不可达</b>；除非把「任务」重新定义为批处理。
+    </div>
+
+    <div class="grid-2" style="margin-top:32px;gap:40px">
+      <div>
+        <div class="mono" style="margin-bottom:8px">为什么不是 100×：Amdahl 的硬约束</div>
+        <p class="small">端到端时间里，人工评审占比越高，机器加速的收益越被稀释。人工占 60% 时，机器无限快也只能到 1.67 倍。要突破，只能改「人工介入的频率」，不是改模型。</p>
+        <p class="small">这也是为什么 02 章把「谁定义评价标准」放在分层的第一位：评价标准的复用，才是把一次性人工变成可复用资产的杠杆。</p>
+      </div>
+      <div>
+        <div class="mono" style="margin-bottom:8px">验证方法（不改代码也能做）</div>
+        <ul class="small" style="margin:0;padding-left:18px;line-height:2">
+          <li>固定 20 条脱敏样本，配对比较（同一样本跑 A/B 两种配置）</li>
+          <li>记录 p50 / p95，不报平均值；每配置 ≥ 3 次</li>
+          <li>先定 MDE：耗时差 &lt; 1s 视为无差异</li>
+          <li>质量用同一评分卡，人工盲评 10 条</li>
+          <li>失败条件：p95 变差或评分差 &gt; 1 分，则回滚</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 10 方法与来源 ================= -->
+<section class="band band--paper" id="method">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>10</b>METHOD</div>
+      <div>
+        <h2 class="sec-title">这些数字<em>怎么来的</em></h2>
+        <p class="sec-desc">可复算、可反驳、可重跑。下面写清检索、评分、证据等级、素材授权与已知局限。</p>
+      </div>
+    </div>
+
+    <div class="grid-2" style="gap:40px">
+      <div>
+        <div class="mono" style="margin-bottom:8px">检索与筛选</div>
+        <ul class="small" style="margin:0;padding-left:18px;line-height:2.1">
+          <li>数据源：GitHub REST API（search/repositories、repos/{owner}/{repo}、readme）</li>
+          <li>14 组查询，每组取 star 前 25，去重 158 个</li>
+          <li>逐个核对 61 个：star、许可、最近提交、默认分支、README 原文</li>
+          <li>入选 20：覆盖模型接入 / 编排 / 运行时 / 耐久 / 观测 / 客户端 / 工作台七层</li>
+          <li><b>没读完的 41 个：</b>仅按元数据排除，未逐个读源码。这会让排名略微偏向 star 高的项目，这是已知偏差</li>
+          <li>评分在 <span class="mono">assets/data.js</span>，权重可改，总分即时重算</li>
+        </ul>
+      </div>
+      <div>
+        <div class="mono" style="margin-bottom:8px">证据等级</div>
+        <ul class="small" style="margin:0;padding-left:18px;line-height:2.1">
+          <li><b>A 实测：</b>本轮亲自运行并留下输出（LangGraph、n8n、Ollama）</li>
+          <li><b>B 源码/文档：</b>README、官方文档、仓库结构可指认</li>
+          <li><b>C 官方演示：</b>官方视频或截图可见，未亲跑</li>
+          <li><b>D 待核验：</b>只到元数据层，未取得直接证据</li>
+        </ul>
+        <div class="mono" style="margin:22px 0 8px">已知局限</div>
+        <ul class="small" style="margin:0;padding-left:18px;line-height:2.1">
+          <li>飞书知识库需登录，未能读取原文；本站基于你给出的十项内容重建</li>
+          <li>三个项目因 Node 24+ / Docker / GUI 未实测，已写复现步骤</li>
+          <li>「人工退回」第一版未接线，补条件边后已实测；图中该边为实线，不冒充未做</li>
+          <li>耗时来自单机单模型，不能外推为普遍性能</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:36px;gap:40px">
+      <div>
+        <div class="mono" style="margin-bottom:8px">素材来源与授权</div>
+        <p class="small" style="margin:0">界面截图均取自各仓库 README 所引用的官方图片，已下载到本地并在图注标明出处、文件路径与分支；仅用于说明机制，版权归各项目所有。项目封面来自 GitHub Open Graph 卡片。机制图为本站按源码与文档重绘，标注「机制示意」，不是官方架构图。</p>
+      </div>
+      <div>
+        <div class="mono" style="margin-bottom:8px">技术栈与隐私</div>
+        <p class="small" style="margin:0">纯静态：HTML + CSS + 原生 JS，无框架、无构建、无第三方追踪、无 Cookie。字体使用系统字体，避免外部请求。风险清单已去除姓名、年龄、雇主与城市等可识别信息。所有数据在页面加载时由本地 JS 计算，不向任何服务器发送。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 11 验证页（末页） ================= -->
+<section class="band" id="verify">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>11</b>VERIFY</div>
+      <div>
+        <h2 class="sec-title">最后：<em>怎么证明它有用</em></h2>
+        <p class="sec-desc">十项内容，逐条给出价值、有效性、必要性与判定阈值。阈值是预先写死的，不达标就是没做成——这一页本身也要接受同一套检验。</p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="verify-table">
+        <thead><tr><th>内容</th><th>价值 / 有效性 / 必要性</th><th>怎么验证</th><th>通过阈值与失败条件</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>01 需求深挖版</strong><br /><span class="mono">SPEC v2</span></td>
+            <td><b>价值</b>：把「更长」换成「可证伪」。<br /><b>有效</b>：后续实验能直接引用 5 条判据。<br /><b>必要</b>：没有判据，交付无法验收。</td>
+            <td>找 2 位同行按 spec 复跑同一样本；统计 5 条判据的命中条数；记录分歧点。</td>
+            <td class="threshold">≥ 4/5 判据命中；两人分歧 ≤ 1 条。<br />失败：任意一条判据无法被观测。</td>
+          </tr>
+          <tr>
+            <td><strong>02 分层用法</strong><br /><span class="mono">30w → 上亿</span></td>
+            <td><b>价值</b>：决定 AI 用在执行还是反证。<br /><b>有效</b>：动作能在本周完成并留下产物。<br /><b>必要</b>：不分层会高估 AI 的决策能力。</td>
+            <td>连续 4 周记录每档「本周动作」完成情况；每周产出一件可指认的产物。</td>
+            <td class="threshold">4 周内每档 ≥ 1 次完成；产物可指认。<br />失败：动作无法在一周内完成（说明太大）。</td>
+          </tr>
+          <tr>
+            <td><strong>03 二十项排名</strong><br /><span class="mono">加权 40/30/20/10</span></td>
+            <td><b>价值</b>：减少选型试错。<br /><b>有效</b>：按指令能跑通的比例。<br /><b>必要</b>：否则会按 star 选错层。</td>
+            <td>抽前 5 名中 3 个，按站内指令实跑；用 data.js 复算总分，核对与页面一致。</td>
+            <td class="threshold">≥ 2/3 跑通；复算误差 = 0。<br />失败：前 5 中有 2 个跑不通且无环境说明。</td>
+          </tr>
+          <tr>
+            <td><strong>04 逐项图解</strong><br /><span class="mono">四事实 + 一借用</span></td>
+            <td><b>价值</b>：知道每一步被谁接走。<br /><b>有效</b>：四个事实能被源码或文档指认。<br /><b>必要</b>：只看界面会误判执行位置。</td>
+            <td>随机抽 10 条事实陈述，逐条回仓库找依据；记录可指认条数。</td>
+            <td class="threshold">≥ 8/10 可指认；错标 ≤ 1 条。<br />失败：出现「客户端在哪」判断错误。</td>
+          </tr>
+          <tr>
+            <td><strong>05 分支演示</strong><br /><span class="mono">正常 / 超时 / 退回</span></td>
+            <td><b>价值</b>：恢复不是口号，是可复现行为。<br /><b>有效</b>：注入超时后上游不重放。<br /><b>必要</b>：不做故障注入等于没验证。</td>
+            <td>重跑超时分支 3 次，比对 audit 中 draft 次数与产物哈希；记录每次恢复耗时。</td>
+            <td class="threshold">3/3 次 upstream_rerun = 0；产物哈希一致。<br />失败：任一次重复执行或产物被覆盖。</td>
+          </tr>
+          <tr>
+            <td><strong>06 第一性原理盘问</strong><br /><span class="mono">八问</span></td>
+            <td><b>价值</b>：砍掉伪需求，省下时间。<br /><b>有效</b>：至少删掉一项原计划。<br /><b>必要</b>：不删就会做多不做对。</td>
+            <td>30 天后回看：删除项是否被悄悄重启；记录省下的工时。</td>
+            <td class="threshold">删除 ≥ 1 项且 30 天未重启。<br />失败：删掉的项目两周内全部回来。</td>
+          </tr>
+          <tr>
+            <td><strong>07 风险清单</strong><br /><span class="mono">20 条 + 信号</span></td>
+            <td><b>价值</b>：把焦虑变成可执行动作。<br /><b>有效</b>：触发信号能被观测到。<br /><b>必要</b>：无清单会重复同一坑。</td>
+            <td>每周记录触发了哪几条、执行了什么动作、结果如何；4 周后统计触发率与有效率。</td>
+            <td class="threshold">≥ 6 条被触发，且其中 ≥ 4 条执行了动作。<br />失败：20 条里 0 条被触发（说明信号写得太虚）。</td>
+          </tr>
+          <tr>
+            <td><strong>08 思维模型核对</strong><br /><span class="mono">20 + 4 补强</span></td>
+            <td><b>价值</b>：找出内容盲区。<br /><b>有效</b>：4 个缺口是否真的补进正文。<br /><b>必要</b>：单模型会自证。</td>
+            <td>对照本页第四列，逐条检查补强是否出现在对应章节；请他人随机指认 3 条。</td>
+            <td class="threshold">4/4 缺口有对应补强段落；3/3 可指认。<br />失败：标了「已补」但正文找不到。</td>
+          </tr>
+          <tr>
+            <td><strong>09 100× 分析</strong><br /><span class="mono">基线 + 杠杆</span></td>
+            <td><b>价值</b>：知道上限在哪，不盲目加机器。<br /><b>有效</b>：预测的加速能被实测复现。<br /><b>必要</b>：否则优化错对象。</td>
+            <td>实现并行生成后，用同一 20 条样本重跑，比较 p50 / p95；记录是否触及物理下限。</td>
+            <td class="threshold">p50 从 9.1s 降到 ≤ 6.0s；p95 ≤ 9s。<br />失败：p95 变差，或评分差 &gt; 1 分。</td>
+          </tr>
+          <tr>
+            <td><strong>10 去 AI 味与视觉</strong><br /><span class="mono">内容与呈现</span></td>
+            <td><b>价值</b>：让人愿意读完并相信。<br /><b>有效</b>：读者能指出具体段落而非泛泛夸。<br /><b>必要</b>：否则内容白做。</td>
+            <td>20 人盲测：读 3 分钟后回答「哪一段最像人写的、哪一段最像 AI」；记录停留与滚动深度。</td>
+            <td class="threshold">≥ 12 人能指出具体段落；中位停留 &gt; 90s。<br />失败：多数人只说「排版不错」。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="gate">
+      <div><h5>Gate 1 · 可复现</h5><p>陌生人按站内指令，在不问你任何问题的情况下跑出同一种结果。做不到，其余价值归零。</p></div>
+      <div><h5>Gate 2 · 可追溯</h5><p>每条结论能回到一次运行、一个文件、一行代码或一条官方文档。指不到，就降级为「待核验」。</p></div>
+      <div><h5>Gate 3 · 可决策</h5><p>读完能做一个具体选择：选哪个工作台、砍哪个功能、本周做什么。做不出，说明还是资料汇编。</p></div>
+    </div>
+
+    <div class="grid-2" style="margin-top:36px;gap:40px">
+      <div>
+        <div class="mono" style="margin-bottom:8px">90 天验证节奏</div>
+        <ul class="small" style="margin:0;padding-left:18px;line-height:2.1">
+          <li><b>第 1–2 周：</b>3 个陌生人按指令复跑，记录卡点；修指令，不修结论</li>
+          <li><b>第 3–4 周：</b>用同一份样本跑第二个工作台，做配对比较</li>
+          <li><b>第 5–8 周：</b>把「恢复」机制移植进自己的作品集案例，记录节省的时间</li>
+          <li><b>第 9–12 周：</b>用面试反馈验证：对方是否追问「你怎么验证的」</li>
+        </ul>
+      </div>
+      <div>
+        <div class="mono" style="margin-bottom:8px">反证条件（出现即本站失效）</div>
+        <ul class="small" style="margin:0;padding-left:18px;line-height:2.1">
+          <li>4 周内没有任何人按站内指令复跑成功 → 可复现性不成立</li>
+          <li>恢复机制在你的环境里无法复现 upstream_rerun = 0 → 结论不成立</li>
+          <li>面试官只关心视觉、不追问判断过程 → 内容定位需重做</li>
+          <li>排名前 5 中有 2 个已无法安装 → 检索结论过期，需重跑</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="note" style="margin-top:36px">修订记录：2026-12-14 初版。同日三处回改——n8n 证据由「实测」降为「受限」（Node 24 要求）；「人工退回」补条件边后重跑；恢复箭头由指向 draft 改为指回 review。<br />本站不采集访问数据。若你要做 A/B，建议只埋四个事件：复制试跑指令、切换分支、到达本页、点击外链；其余指标容易自欺。</p>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div>
+      <b>工作台解剖</b><br />
+      20 个多智能体工作台 · 1 条实测恢复链路<br />
+      检索与运行：2026-12-14
+    </div>
+    <div>
+      <b>复现</b><br />
+      全部数据在 <span class="mono">assets/data.js</span><br />
+      运行记录见 05 章；指令可逐条复制
+    </div>
+    <div>
+      <b>声明</b><br />
+      项目截图版权归各仓库所有，图注已标出处<br />
+      结论为个人判断，不构成选型建议
+    </div>
+    <div>
+      <b>作者</b><br />
+      wulinjun007<br />
+      <a href="https://github.com/wulinjun007" style="border-bottom:1px solid var(--line-strong)">github.com/wulinjun007</a>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/data.js?v=13"></script>
+<script src="assets/app.js?v=13"></script>
+</body>
+</html>
