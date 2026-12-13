@@ -1,5 +1,7 @@
 # 工作台解剖 / Workbench Atlas
 
+**在线：<https://wulinjun007.github.io/agent-workbench-atlas/>**
+
 20 个可运行的多智能体工作台，和一条真的被跑通的超时恢复路径。
 
 - 检索与运行日期：2026-12-14
