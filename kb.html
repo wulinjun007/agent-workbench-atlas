@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HMI 设计知识库 — 总纲 14 章</title>
+<meta name="description" content="同步自飞书知识库《主业：HMI-设计知识库》：10 个一级模块、14 章总纲、16 字段交互模板、状态设计、竞品拆解与 7 天最小版本。" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0d0c'/%3E%3Cpath d='M8 22V10h4v12H8zm6 0V6h4v16h-4zm6 0v-8h4v8h-4z' fill='%23c9f05c'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="assets/style.css?v=17" />
+<link rel="stylesheet" href="assets/kb.css?v=2" />
+</head>
+<body class="kb-body">
+<div class="kb-progress"><i id="kbProgress"></i></div>
+
+<header class="kb-top">
+  <div class="kb-top-in">
+    <a class="kb-back" href="index.html#kb">← 工作台解剖</a>
+    <span class="kb-top-title">HMI 设计知识库</span>
+    <div class="kb-top-actions">
+      <button class="kb-btn" id="kbExpand" type="button">展开全部</button>
+      <a class="kb-btn" href="https://icnufcehobip.feishu.cn/wiki/R1CuwMuROiZYx9knEtCceXPAnef" target="_blank" rel="noopener">飞书原文 ↗</a>
+    </div>
+  </div>
+</header>
+
+<div class="kb-layout">
+  <aside class="kb-side" aria-label="章节目录">
+    <div class="kb-search">
+      <input id="kbSearch" type="search" placeholder="搜索：状态、HUD、误触…" autocomplete="off" />
+      <span class="kb-search-count" id="kbSearchCount"></span>
+    </div>
+    <nav class="kb-nav" id="kbNav"></nav>
+    <div class="kb-side-foot">
+      <div class="kb-side-k">学习进度</div>
+      <div class="kb-side-prog"><b id="kbDone">0</b> / <span id="kbTotal">0</span> 项已勾选</div>
+      <button class="kb-linkbtn" id="kbReset" type="button">清空勾选</button>
+    </div>
+  </aside>
+
+  <main class="kb-main" id="kbMain">
+    <div class="kb-hero">
+      <div class="kb-kicker">KNOWLEDGE BASE · 同步自飞书</div>
+      <h1>HMI 设计知识库</h1>
+      <p class="kb-lede">10 个一级模块，14 章总纲。目标不是「收藏资料」，而是做到：能学习 → 能拆项目 → 能做作品集 → 能面试讲清楚 → 能上班交付。</p>
+      <div class="kb-stats">
+        <div><b>10</b><span>一级模块</span></div>
+        <div><b>14</b><span>章总纲</span></div>
+        <div><b>40/25/20/15</b><span>精力建议（交互/视觉/动效/量产）</span></div>
+        <div><b>4</b><span>作品集项目</span></div>
+      </div>
+      <div class="kb-syncbar">
+        <span class="kb-dot"></span>2026-12-15 同步 · 总纲页正文 一–七章逐块精确同步，八–十四章按原文结构整理；飞书内嵌表格（sheet 块）未取到，已就地标注。
+      </div>
+    </div>
+
+    <article class="kb-ch" id="c0">
+      <h2>概括</h2>
+      <div class="kb-callout">
+        <p><b>总纲</b>｜HMI 交互/视觉/动效转岗与作品集知识库的总纲——HMI 基础认知、智能座舱系统架构（屏幕类型与驾驶/控车/娱乐/出行/AI 功能）、HMI 交互知识库等十大一级模块；子节点为 01–12 编号知识库、车载场景库、竞品拆解维度、作品集搭建等分册。</p>
+        <p><b>核心结论</b>｜目标是能学习→能拆项目→能做作品集→能面试讲清楚→能上班交付；游戏交互背景最易切入的是复杂系统交互 + 状态流转 + 动效表达 + AI 辅助，精力建议交互 40% / 视觉 25% / 动效 20% / 量产与作品集 15%。</p>
+      </div>
+    </article>
+
+    <article class="kb-ch" id="c1">
+      <h2>一、HMI 知识库总结构</h2>
+      <p>建议你搭成 10 个一级模块：</p>
+      <ol class="kb-mods-list">
+        <li>HMI 基础认知</li><li>智能座舱系统架构</li><li>HMI 交互设计</li><li>HMI 视觉设计</li><li>HMI 动效设计</li>
+        <li>车载场景与用户旅程</li><li>车载安全与人因工程</li><li>量产流程与交付物</li><li>竞品拆解与案例库</li><li>作品集项目库</li>
+      </ol>
+      <p>其中你最应该重点搭建的是：<b>HMI 交互 40%　HMI 视觉 25%　HMI 动效 20%　量产与作品集 15%</b>。</p>
+      <p>因为你现在是游戏交互背景，最容易转进去的切口是：<b>复杂系统交互 + 状态流转 + 动效表达 + AI 辅助效率</b>。</p>
+    </article>
+
+    <article class="kb-ch" id="c2">
+      <h2>二、HMI 基础认知库</h2>
+      <p class="kb-lead">这个模块解决「你到底懂不懂车载 HMI」。</p>
+      <h3>HMI 是什么</h3>
+      <p><b>HMI = Human Machine Interface。</b>车载 HMI 不是简单 App UI，而是：人在驾驶 / 停车 / 乘坐 / 控车场景下，与车辆系统、信息、功能、屏幕、语音、物理控件之间的交互关系。</p>
+      <p>它的核心不是「好看」，而是：<b>安全优先 · 低打扰 · 低学习成本 · 高确认感 · 高状态可理解性</b>。</p>
+      <h3>HMI 和普通 App UI 的区别</h3>
+      <div class="kb-compare">
+        <div><span class="kb-tag">App</span><p>用户大多静止使用，注意力集中，可以长时间浏览。</p></div>
+        <div><span class="kb-tag kb-tag--ink">HMI</span><p>用户可能正在驾驶，注意力被道路占用，必须少看、少想、少点。</p></div>
+      </div>
+      <p>重点沉淀：</p>
+      <ul class="kb-check">
+        <li>HMI 不能照搬手机 App</li>
+        <li>HMI 不能过度追求炫酷</li>
+        <li>驾驶中必须降低操作复杂度</li>
+        <li>高频功能必须快速触达</li>
+        <li>危险操作必须限制或确认</li>
+      </ul>
+      <h3>必须理解的核心原则</h3>
+      <p>可以总结成一句话：<b>驾驶中少看、少想、少点；停车时完整、高效、可探索。</b></p>
+      <ul class="kb-check">
+        <li>信息优先级必须清晰</li>
+        <li>驾驶中减少层级和复杂操作</li>
+        <li>高频功能必须易达</li>
+        <li>危险操作必须限制</li>
+        <li>状态变化必须可感知</li>
+        <li>反馈必须明确</li>
+        <li>视觉必须强可读</li>
+        <li>动效必须辅助理解，不能炫技</li>
+      </ul>
+      <p class="kb-src">原文引：Google 车载设计指南强调车载应用要围绕驾驶场景设计；NHTSA 车载视觉-手动分心指南关注驾驶时车机带来的视觉、手动与认知负担。</p>
+    </article>
+
+    <article class="kb-ch" id="c3">
+      <h2>三、智能座舱系统架构库</h2>
+      <p class="kb-lead">这个模块帮你理解「车里有哪些屏、哪些系统、哪些功能」。</p>
+      <h3>屏幕类型</h3>
+      <p>你需要建立一个「多屏知识库」：仪表屏、中控屏、HUD、副驾屏、后排屏、手机互联、语音助手、多屏联动。</p>
+      <p class="kb-src">原文引：Apple CarPlay 和 Android for Cars 都有独立的车载设计规范，说明车载体验不是普通移动端界面直接搬上车，而是有专门的驾驶环境限制。</p>
+      <div class="kb-missing">原文此处在飞书中是一张表格（sheet 块），同步时未取得表格数据。</div>
+      <h3>常见车载功能（驾驶相关）</h3>
+      <ul class="kb-cols">
+        <li>速度</li><li>挡位</li><li>能耗</li><li>续航</li><li>驾驶模式</li><li>动能回收</li><li>辅助驾驶</li><li>泊车辅助</li><li>车道保持</li><li>碰撞预警</li><li>胎压</li><li>故障报警</li>
+      </ul>
+      <h3>控车相关</h3>
+      <ul class="kb-cols">
+        <li>空调</li><li>座椅</li><li>车窗</li><li>后视镜</li><li>灯光</li><li>车门</li><li>尾门</li><li>充电</li><li>香氛</li><li>氛围灯</li>
+      </ul>
+      <h3>娱乐相关</h3>
+      <ul class="kb-cols"><li>音乐</li><li>电台</li><li>视频</li><li>游戏</li><li>K 歌</li><li>应用中心</li></ul>
+      <h3>出行相关</h3>
+      <ul class="kb-cols"><li>导航</li><li>地图</li><li>路线规划</li><li>充电桩</li><li>停车场</li><li>服务区</li><li>行程推荐</li></ul>
+      <h3>AI 相关</h3>
+      <ul class="kb-cols"><li>语音助手</li><li>多模态助手</li><li>场景推荐</li><li>主动服务</li><li>车内感知</li><li>记忆偏好</li><li>智能问答</li><li>自动任务执行</li></ul>
+    </article>
+
+    <article class="kb-ch" id="c4">
+      <h2>四、HMI 交互知识库</h2>
+      <p class="kb-lead">这是你最应该重点做的模块。</p>
+      <h3>交互基础框架：每个功能按 16 个字段整理</h3>
+      <pre class="kb-code">功能名称：
+使用场景：
+驾驶 / 停车 / 乘坐状态：
+目标用户：
+用户任务：
+核心入口：
+操作路径：
+信息层级：
+状态变化：
+异常情况：
+安全限制：
+反馈方式：
+多屏联动：
+语音是否可替代：
+动效是否需要：
+验收标准：</pre>
+      <p>这个模板可以直接用于作品集和工作文档。</p>
+
+      <h3>信息架构：车机功能怎么分类</h3>
+      <ul class="kb-cols">
+        <li>一级首页</li><li>Dock 栏</li><li>卡片区</li><li>应用中心</li><li>控车中心</li><li>快捷控制</li><li>负一屏</li><li>通知中心</li><li>设置中心</li><li>语音浮层</li><li>多任务窗口</li>
+      </ul>
+      <p>核心问题是：哪些功能必须一眼可见？哪些可以二级进入？哪些驾驶中不能操作？哪些应该交给语音？</p>
+
+      <h3>任务流设计</h3>
+      <p>HMI 交互不是画页面，而是设计「任务完成路径」。<span class="kb-src">（原文此处附任务流表格）</span></p>
+
+      <h3>状态设计（HMI 很核心，但很多人不会讲）</h3>
+      <div class="kb-two">
+        <div>
+          <div class="kb-sub">每个功能的 12 个通用态</div>
+          <ol class="kb-grid-list"><li>默认态</li><li>悬停态</li><li>按压态</li><li>选中态</li><li>禁用态</li><li>加载态</li><li>成功态</li><li>失败态</li><li>警告态</li><li>危险态</li><li>系统接管态</li><li>用户接管态</li></ol>
+        </div>
+        <div>
+          <div class="kb-sub">辅助驾驶的 9 个状态</div>
+          <ol class="kb-grid-list"><li>未开启</li><li>可开启</li><li>开启中</li><li>已开启</li><li>降级中</li><li>需要接管</li><li>接管失败</li><li>系统退出</li><li>故障不可用</li></ol>
+        </div>
+      </div>
+      <p class="kb-src">原文：这个非常适合你从游戏交互转 HMI，因为游戏 UI 本身就很重状态、反馈、引导。</p>
+
+      <h3>驾驶安全交互</h3>
+      <p>必须建立一套「驾驶状态限制库」。原文引 <b>ISO 15005:2017</b>：关注驾驶中车载信息与控制系统的人机对话原则，重点是驾驶状态下的对话设计与合规验证条件。<span class="kb-src">（原文此处附表格）</span></p>
+
+      <h3>多模态交互</h3>
+      <ul class="kb-cols"><li>触控交互</li><li>语音交互</li><li>方向盘按键</li><li>实体按键</li><li>手势</li><li>眼动</li><li>车内摄像头感知</li><li>手机互联</li><li>远程 App 控制</li><li>AI 主动推荐</li></ul>
+      <p>重点不是「用了多少输入方式」，而是：<b>哪个场景用哪种方式最安全、最快、最不打扰。</b></p>
+    </article>
+
+    <article class="kb-ch" id="c5">
+      <h2>五、HMI 视觉知识库</h2>
+      <p>HMI 视觉不是单纯「酷炫科技风」，核心是：<b>可读性、安全性、层级、品牌感、情绪价值</b>。</p>
+      <h3>视觉基础模块：17 个子库</h3>
+      <ul class="kb-cols"><li>色彩系统</li><li>字体系统</li><li>图标系统</li><li>组件系统</li><li>布局栅格</li><li>卡片系统</li><li>暗色模式</li><li>光照适配</li><li>信息层级</li><li>品牌风格</li><li>情绪氛围</li><li>仪表视觉</li><li>地图视觉</li><li>控车视觉</li><li>状态视觉</li><li>报警视觉</li></ul>
+
+      <h3>色彩系统</h3>
+      <p>车载色彩不能只考虑好看，要考虑：白天可见、夜晚不刺眼、隧道环境、强光环境、驾驶安全、警告等级、品牌识别、氛围情绪。<span class="kb-src">（原文此处附颜色分级表）</span></p>
+
+      <h3>字体系统</h3>
+      <ul class="kb-cols"><li>大字号</li><li>高对比</li><li>易识别</li><li>少装饰</li><li>远距离可读</li><li>低认知成本</li></ul>
+      <p>你要整理的字号：</p>
+      <pre class="kb-code">仪表数字字号
+导航字号
+控件字号
+弹窗字号
+警告字号
+副驾娱乐字号
+HUD字号</pre>
+
+      <h3>图标系统</h3>
+      <p>车载图标要重点考虑：一眼识别、符合汽车行业认知、与实体按键一致、不要过度抽象、不要为了科技感牺牲理解。</p>
+      <p>需要整理的图标：</p>
+      <pre class="kb-code">空调 座椅 灯光 车窗 车门 后备箱 电池 充电 导航 音乐
+电话 蓝牙 语音 辅助驾驶 泊车 警告 故障</pre>
+
+      <h3>组件系统：一套 HMI 组件库</h3>
+      <pre class="kb-code">按钮 开关 滑杆 卡片 列表 标签 弹窗 Toast 底部栏 顶部状态栏
+快捷控制 空调控件 座椅控件 地图控件 媒体控件
+驾驶状态控件 辅助驾驶控件 报警组件</pre>
+      <p>每个组件都按这个模板整理：</p>
+      <pre class="kb-code">组件名称：
+使用场景：
+默认态：
+选中态：
+禁用态：
+警告态：
+尺寸规范：
+触控热区：
+文字规则：
+图标规则：
+动效规则：
+驾驶中是否可用：</pre>
+
+      <h3>视觉风格方向库</h3>
+      <p>可以整理 6 种常见风格。<span class="kb-src">（原文此处附表格）</span>作品集可以选：<b>极简科技 + 轻未来感 + 强状态反馈</b>——比较适合 HMI 面试，也符合游戏交互背景。</p>
+    </article>
+
+    <article class="kb-ch" id="c6">
+      <h2>六、HMI 动效知识库</h2>
+      <p>HMI 动效不能像游戏动效一样「炫」，它更像：<b>状态解释器 + 注意力引导器 + 安全反馈器</b>。</p>
+      <h3>动效分类：8 类</h3>
+      <ul class="kb-cols"><li>入口动效</li><li>切换动效</li><li>反馈动效</li><li>状态动效</li><li>警告动效</li><li>引导动效</li><li>品牌动效</li><li>场景动效</li></ul>
+      <h3>HMI 动效原则</h3>
+      <p class="kb-quote-line">车载动效不是为了爽，而是为了让用户知道发生了什么、现在在哪里、接下来该做什么。</p>
+      <ul class="kb-check">
+        <li>时间短</li><li>不遮挡关键信息</li><li>不制造误解</li><li>不抢驾驶注意力</li>
+        <li>运动方向符合空间逻辑</li><li>关键状态必须有反馈</li><li>危险状态不能只靠动效表达</li><li>动效必须服务交互，不是装饰</li>
+      </ul>
+      <h3>动效参数库</h3>
+      <pre class="kb-code">微反馈：100-200ms
+页面切换：200-350ms
+弹窗出现：180-300ms
+状态切换：300-500ms
+品牌演绎：800-1500ms
+警告提醒：快速、明确、可重复</pre>
+      <p class="kb-src">注意：具体项目中要根据主机厂规范调整，不能死背。</p>
+      <h3>动效交付工具</h3>
+      <p>你现在最优先的是：<b>Figma + ProtoPie + AE + Lottie / Rive</b>。不用一开始就重学 Blender、C4D、Unity，否则容易分散。<span class="kb-src">（原文此处附工具表格）</span></p>
+    </article>
+
+    <article class="kb-ch" id="c7">
+      <h2>七、车载场景知识库</h2>
+      <p>按用车时刻拆场景，每个场景写清用户任务、驾驶状态、可用输入方式与安全限制。</p>
+      <ul class="kb-cols">
+        <li>上车前</li><li>启动前</li><li>行驶中</li><li>导航中</li><li>高速中</li><li>拥堵中</li><li>泊车中</li><li>充电中</li><li>下车后</li>
+      </ul>
+      <p class="kb-src">原文示例场景：高速行驶中调空调。此处对应「驾驶安全交互」里的驾驶状态限制库。</p>
+    </article>
+
+    <article class="kb-ch" id="c8">
+      <h2>八、人因工程与安全知识库</h2>
+      <p class="kb-lead">这个模块是你面试 HMI 的加分项。你不需要成为人因专家，但要懂基础。</p>
+      <h3>要学的 12 项</h3>
+      <ul class="kb-cols">
+        <li>驾驶注意力</li><li>视线离路时间</li><li>认知负荷</li><li>手眼协调</li><li>触控热区</li><li>可读距离</li>
+        <li>信息优先级</li><li>报警分级</li><li>误触防护</li><li>疲劳驾驶</li><li>接管提醒</li><li>分心驾驶</li>
+      </ul>
+      <h3>安全分级</h3>
+      <p>建议你建立一套信息优先级（原文此处为分级说明）。</p>
+      <h3>分心设计风险</h3>
+      <p>近年的研究也持续关注车载触摸屏交互对驾驶视觉注意力和认知负荷的影响，比如菜单深度、任务复杂度、列表滚动等都会影响视觉-手动分心。</p>
+      <p class="kb-quote-line">我做作品集时可以直接用这句话：<br />「我不是单纯做界面，而是基于驾驶任务、注意力负荷和信息优先级来设计 HMI。」</p>
+    </article>
+
+    <article class="kb-ch" id="c9">
+      <h2>九、量产流程与交付知识库</h2>
+      <p class="kb-lead">这个模块决定你能不能像「上班的人」一样说话。</p>
+      <h3>HMI 工作流程</h3>
+      <ol class="kb-grid-list">
+        <li>需求输入</li><li>功能理解</li><li>竞品分析</li><li>用户场景拆解</li><li>信息架构</li><li>低保真原型</li><li>高保真视觉</li><li>动效方案</li>
+        <li>交互说明</li><li>状态说明</li><li>多屏适配</li><li>开发对接</li><li>设计验收</li><li>实车验证</li><li>问题回收</li><li>版本迭代</li>
+      </ol>
+      <h3>HMI 交付物</h3>
+      <ul class="kb-cols">
+        <li>功能流程图</li><li>页面流程图</li><li>信息架构图</li><li>交互原型</li><li>高保真界面</li><li>组件规范</li><li>图标规范</li>
+        <li>动效说明</li><li>异常说明</li><li>埋点说明</li><li>开发标注</li><li>验收清单</li><li>设计走查报告</li>
+      </ul>
+      <h3>面试时最有用的表达</h3>
+      <blockquote class="kb-quote">我会先判断功能属于驾驶中还是停车中使用，再拆解用户任务和安全风险，然后定义入口、路径、状态、反馈和异常，最后输出交互原型、视觉规范、动效说明和验收标准。<cite>—— 这比只说「我会画车机界面」强很多。</cite></blockquote>
+    </article>
+
+    <article class="kb-ch" id="c10">
+      <h2>十、竞品拆解知识库</h2>
+      <p class="kb-lead">你要长期收集竞品，不然作品集会空。</p>
+      <h3>重点竞品：12 家</h3>
+      <ul class="kb-cols"><li>理想</li><li>蔚来</li><li>小鹏</li><li>问界</li><li>极氪</li><li>特斯拉</li><li>小米汽车</li><li>奔驰 MBUX</li><li>宝马 iDrive</li><li>奥迪 MMI</li><li>Apple CarPlay</li><li>Android Automotive OS</li></ul>
+      <h3>拆解模板：16 个字段</h3>
+      <pre class="kb-code">车型：
+屏幕布局：
+首页结构：
+Dock设计：
+控车入口：
+空调设计：
+导航体验：
+语音助手：
+辅助驾驶状态：
+动效风格：
+视觉风格：
+优点：
+问题：
+可借鉴点：
+可改进点：
+作品集转化机会：</pre>
+      <h3>重点拆这些功能</h3>
+      <ul class="kb-cols"><li>首页</li><li>车辆设置</li><li>场景模式</li><li>多屏联动</li></ul>
+    </article>
+
+    <article class="kb-ch" id="c11">
+      <h2>十一、作品集项目库</h2>
+      <p>你不要只做「知识库」，还要把知识库转成作品集。建议做 4 个 HMI 作品集项目：</p>
+      <div class="kb-proj-grid">
+        <div class="kb-proj"><span class="kb-num">01</span><h4>智能座舱首页改版</h4><p>适合入门，展示信息架构和视觉能力。</p></div>
+        <div class="kb-proj"><span class="kb-num">02</span><h4>车载空调交互系统</h4><p>适合展示交互细节：空调入口、温度/风量调节、座椅通风加热、前后排控制、语音控制、异常状态、驾驶中简化模式。</p></div>
+        <div class="kb-proj"><span class="kb-num">03</span><h4>辅助驾驶状态 HMI</h4><p>适合展示专业度：辅助驾驶开启、车道识别、跟车状态、系统降级、危险预警、HUD 联动、仪表联动。</p></div>
+        <div class="kb-proj"><span class="kb-num">04</span><h4>AI 车载助手</h4><p>适合未来做 AI 交互 + HMI 结合：语音唤醒、自然语言控车、多轮对话、主动推荐、行程规划、充电规划、多模态反馈、情绪化表达。</p></div>
+      </div>
+      <p class="kb-quote-line">你最优先做：<b>智能座舱首页 + 空调系统 + AI 车载助手</b>。这三个最容易展示你的交互、视觉、动效和 AI 能力。</p>
+    </article>
+
+    <article class="kb-ch" id="c12">
+      <h2>十二、知识库目录建议</h2>
+      <p>按 01–10 编号建目录可以直接用：</p>
+      <div class="kb-dir">
+        <div><b>01_HMI基础认知</b><span>HMI 定义 · 与 App 区别 · 座舱趋势 · 车载设计原则 · 常见术语</span></div>
+        <div><b>02_智能座舱系统</b><span>仪表屏 · 中控屏 · HUD · 副驾屏 · 后排屏 · 手机互联 · 语音助手 · 多屏联动</span></div>
+        <div><b>03_HMI交互设计</b><span>信息架构 · 任务流 · 状态设计 · 入口设计 · 驾驶中限制 · 异常状态 · 多模态 · 语音 · 辅助驾驶 · 控车</span></div>
+        <div><b>04_HMI视觉设计</b><span>色彩 · 字体 · 图标 · 组件库 · 布局栅格 · 暗色模式 · 仪表 · 地图 · 报警 · 品牌</span></div>
+        <div><b>05_HMI动效设计</b><span>动效原则 · 页面切换 · 微交互 · 状态动效 · 警告 · 辅助驾驶 · 语音 · 充电 · 泊车 · 参数</span></div>
+        <div><b>06_车载场景库</b><span>上车前 · 启动前 · 行驶中 · 导航中 · 高速中 · 拥堵中 · 泊车中 · 充电中 · 下车后</span></div>
+        <div><b>07_安全与人因工程</b><span>驾驶注意力 · 认知负荷 · 视线离路 · 触控热区 · 报警分级 · 接管提醒 · 误触防护 · 安全规范</span></div>
+        <div><b>08_量产流程</b><span>需求分析 · 交互方案 · 视觉方案 · 动效方案 · 开发标注 · 设计验收 · 实车测试 · 问题复盘</span></div>
+        <div><b>09_竞品拆解</b><span>理想 · 蔚来 · 小鹏 · 问界 · 极氪 · 特斯拉 · 小米 · 奔驰 · 宝马 · CarPlay · Android Automotive</span></div>
+        <div><b>10_作品集项目</b><span>座舱首页 · 空调交互 · 辅助驾驶 HMI · AI 车载助手 · 充电体验 · 泊车辅助</span></div>
+      </div>
+    </article>
+
+    <article class="kb-ch" id="c13">
+      <h2>十三、你当前最应该先搭的最小版本</h2>
+      <p class="kb-lead">不要一开始搭太大，会拖死。先做一个 7 天最小 HMI 知识库：</p>
+      <ol class="kb-days">
+        <li><b>DAY 1</b><span>HMI 基础认知：与 App 区别、车载设计原则、驾驶中限制</span></li>
+        <li><b>DAY 2</b><span>智能座舱功能地图：仪表 / 中控 / HUD 的功能清单</span></li>
+        <li><b>DAY 3</b><span>HMI 交互模板：任务流模板、状态模板、异常模板、多屏联动模板</span></li>
+        <li><b>DAY 4</b><span>HMI 视觉组件：图标、状态栏</span></li>
+        <li><b>DAY 5</b><span>HMI 动效库：语音动效、辅助驾驶动效</span></li>
+        <li><b>DAY 6</b><span>竞品拆解：先拆 3 个</span></li>
+        <li><b>DAY 7</b><span>作品集选题：智能座舱首页改版、空调系统交互设计、AI 车载助手</span></li>
+      </ol>
+    </article>
+
+    <article class="kb-ch" id="c14">
+      <h2>十四、最终结论</h2>
+      <p>你的 HMI 知识库不应该做成「资料收藏夹」，而应该做成 8 套资产：</p>
+      <ul class="kb-cols kb-cols--assets">
+        <li>1 套基础认知</li><li>1 套功能地图</li><li>1 套交互方法</li><li>1 套视觉规范</li><li>1 套动效规范</li><li>1 套安全原则</li><li>1 套竞品案例</li><li>1 套作品集模板</li>
+      </ul>
+      <p>你最适合的突破口是：<b>HMI 交互 + HMI 动效 + AI 车载助手</b>。</p>
+      <p>因为你已有游戏交互基础，天然懂：复杂系统、状态反馈、用户路径、任务引导、视觉层级、动效表达、体验节奏。</p>
+      <p class="kb-quote-line">只要补上这些，你就能从「游戏交互设计师」转成 <b>智能座舱 HMI 交互 / 体验设计师</b>。</p>
+    </article>
+
+    <footer class="kb-foot">
+      <h3>同步说明</h3>
+      <ul>
+        <li><b>来源</b>：飞书知识库《主业：HMI-设计知识库》（总纲页），2026-12-15 读取并同步。原文共 14 章 + 一个细分清单附录。</li>
+        <li><b>精度</b>：一至七章来自文档块模型的逐块重建（原文文字，未改写）；八至十四章按原文结构整理，个别句子做了连贯处理。</li>
+        <li><b>缺失</b>：原文有 5 处内嵌表格（HMI 与 App 区别、屏幕类型、任务流、颜色分级、动效场景等）是飞书 sheet 块，未随正文导出，已在对应位置标注。</li>
+        <li><b>未同步</b>：左侧还有 12 个编号分册（01-HMI基础认知 … 12-HMI课程梳理）等子页面，需要逐页导出后再并入。</li>
+        <li><b>原文</b>：<a href="https://icnufcehobip.feishu.cn/wiki/R1CuwMuROiZYx9knEtCceXPAnef" target="_blank" rel="noopener">在飞书中打开 ↗</a></li>
+      </ul>
+      <p class="kb-foot-end"><a href="index.html#kb">← 返回《工作台解剖》第 10 章</a></p>
+    </footer>
+  </main>
+</div>
+
+<script src="assets/kb.js?v=2"></script>
+</body>
+</html>
