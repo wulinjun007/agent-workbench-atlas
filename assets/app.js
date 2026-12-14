@@ -3,6 +3,11 @@
   "use strict";
 
   var P = (window.PROJECTS || []).slice();
+  if (!P.length) {
+    var warn = '<div style="border:1px solid rgba(224,163,74,.5);padding:18px;font-family:var(--mono);font-size:12px;color:#e0a34a">数据文件 assets/data.js 没有加载成功（长度 0）。请强制刷新（⌘⇧R）或稍后重试。</div>';
+    var _t = document.querySelector("#rankTable"); if (_t) _t.insertAdjacentHTML("beforebegin", warn);
+    var _a = document.getElementById("atlasList"); if (_a) _a.innerHTML = warn;
+  }
   var total = function (p) { return +(p.scores.fit * 0.4 + p.scores.collab * 0.3 + p.scores.trace * 0.2 + p.scores.maint * 0.1).toFixed(1); };
   P.sort(function (a, b) { return total(b) - total(a) || b.stars - a.stars; });
   P.forEach(function (p, i) { p.rank = i + 1; p.total = total(p); });
@@ -255,9 +260,13 @@
     b.addEventListener("click", function () { userPicked = true; run(b.dataset.branch); });
   });
 
-  /* ---------- 锚点：内容由 JS 注入，加载后再定位一次 ---------- */
+  /* ---------- 锚点：内容由 JS 注入，加载后再定位一次；用户一动就不再抢滚动 ---------- */
+  var userMoved = false;
+  ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (ev) {
+    window.addEventListener(ev, function () { userMoved = true; }, { passive: true, once: true });
+  });
   function jumpToHash() {
-    if (!location.hash) return;
+    if (!location.hash || userMoved) return;
     var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
     if (!el) return;
     var root = document.documentElement;
@@ -269,8 +278,7 @@
   requestAnimationFrame(jumpToHash);
   window.addEventListener("load", function () {
     jumpToHash();
-    setTimeout(jumpToHash, 180);
-    setTimeout(jumpToHash, 700);
+    setTimeout(jumpToHash, 250);
   });
 
   // 进入视口自动播放一次
