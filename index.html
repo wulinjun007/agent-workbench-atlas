@@ -10,7 +10,7 @@
 <meta property="og:description" content="61 个候选，20 个入选，1 条恢复链路实测通过。所有分数可复算，所有结论标了证据等级。" />
 <meta property="og:type" content="article" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0d0c'/%3E%3Cpath d='M8 22V10h4v12H8zm6 0V6h4v16h-4zm6 0v-8h4v8h-4z' fill='%23c9f05c'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="assets/style.css?v=13" />
+<link rel="stylesheet" href="assets/style.css?v=14" />
 </head>
 <body>
 <a href="#thesis" class="skip" style="position:absolute;left:-999px">跳到正文</a>
@@ -26,8 +26,9 @@
   <a href="#risks">07 风险</a>
   <a href="#models">08 模型</a>
   <a href="#hundred">09 百倍</a>
-  <a href="#method">10 方法</a>
-  <a href="#verify">11 验证</a>
+  <a href="#kb">10 知识库</a>
+  <a href="#method">11 方法</a>
+  <a href="#verify">12 验证</a>
 </nav>
 
 <!-- ================= 封面 ================= -->
@@ -50,6 +51,7 @@
           <div><b>实测</b>　LangGraph 1.3.3 + SQLite checkpointer</div>
           <div><b>未验</b>　4 个（环境不满足，已写复现步骤）</div>
           <div><b>口径</b>　业务适配 40 / 协同 30 / 追踪 20 / 维护 10</div>
+          <div><b>底稿</b>　飞书 HMI 知识库 14 章 / 10 模块</div>
         </div>
       </div>
     </div>
@@ -809,11 +811,127 @@
   </div>
 </section>
 
+<!-- ================= 10 HMI 知识库 ================= -->
+<section class="band band--paper" id="kb">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no"><b>10</b>KNOWLEDGE BASE</div>
+      <div>
+        <h2 class="sec-title">底稿：<em>HMI 知识库</em>的骨架</h2>
+        <p class="sec-desc">飞书《主业：HMI-设计知识库》于 2026-12-14 读取，原文 14 章、10 个一级模块。这里只取稳定结构，细节按原意转述——逐字稿请从飞书导出，别拿转述当原文。</p>
+      </div>
+    </div>
+
+    <div class="kb-mods">
+      <div class="kb-mod"><b>01 基础认知</b><span>HMI 是什么 / 与 App 的区别</span></div>
+      <div class="kb-mod"><b>02 系统架构</b><span>屏幕类型 / 五类功能</span></div>
+      <div class="kb-mod"><b>03 交互设计</b><span>建议精力 40%</span></div>
+      <div class="kb-mod"><b>04 视觉设计</b><span>建议精力 25%</span></div>
+      <div class="kb-mod"><b>05 动效设计</b><span>建议精力 20%</span></div>
+      <div class="kb-mod"><b>06 场景与旅程</b><span>高速 / 停车 / 上下车</span></div>
+      <div class="kb-mod"><b>07 安全与人因</b><span>注意力 / 分级 / 误触</span></div>
+      <div class="kb-mod"><b>08 量产与交付</b><span>流程 / 交付物 / 验收</span></div>
+      <div class="kb-mod"><b>09 竞品拆解</b><span>12 家 / 16 维模板</span></div>
+      <div class="kb-mod"><b>10 作品集</b><span>4 个项目 / 建议精力 15%</span></div>
+    </div>
+    <p class="note">40 / 25 / 20 / 15 是原文给的精力分配建议，不是行业标准；它解决的是「先学什么」，不是「什么更高级」。</p>
+
+    <div class="grid-2" style="margin-top:44px;gap:44px">
+      <div>
+        <div class="mono" style="margin-bottom:8px">一个交互条目 = 16 个字段</div>
+        <p class="small" style="margin:0 0 4px">原文的交互模板，可直接用于作品集与工作文档。字段顺序没改，只做了合并排版。</p>
+        <div class="fields">
+          <i>功能名称</i><i>使用场景</i><i>驾驶/停车/乘坐</i><i>目标用户</i><i>用户任务</i><i>核心入口</i><i>操作路径</i><i>信息层级</i><i>状态变化</i><i>异常情况</i><i>安全限制</i><i>反馈方式</i><i>多屏联动</i><i>语音可否替代</i><i>是否需要动效</i><i>验收标准</i>
+        </div>
+
+        <div class="mono" style="margin:28px 0 8px">状态设计：12 个通用态 + 9 个智驾态</div>
+        <div class="states">
+          <div>
+            <span class="tag">通用</span>
+            <ol><li>默认态</li><li>悬停态</li><li>按压态</li><li>选中态</li><li>禁用态</li><li>加载态</li><li>成功态</li><li>失败态</li><li>警告态</li><li>危险态</li><li>系统接管态</li><li>用户接管态</li></ol>
+          </div>
+          <div>
+            <span class="tag tag--amber">辅助驾驶</span>
+            <ol><li>未开启</li><li>可开启</li><li>开启中</li><li>已开启</li><li>降级中</li><li>需要接管</li><li>接管失败</li><li>系统退出</li><li>故障不可用</li></ol>
+          </div>
+        </div>
+        <p class="note">05 章那条链路里的 <span class="mono">human_gate / interrupt</span>，对应这里的「需要接管 / 用户接管」。一个是代码词，一个是设计词，说的是同一件事：系统不能替人做最后决定。</p>
+      </div>
+
+      <div>
+        <div class="mono" style="margin-bottom:8px">人因四维 → 本站评分卡</div>
+        <p class="small" style="margin:0 0 10px">原文第八章列了注意力、视线离路时间、认知负荷、触控热区、报警分级、误触防护等 12 项。本站把它压成可打分的四维，一一对应：</p>
+        <div class="table-wrap" style="border-top:1px solid var(--line-strong)">
+          <table>
+            <thead><tr><th>评分维度</th><th>来自原文</th></tr></thead>
+            <tbody>
+              <tr><td><strong>认知负荷</strong></td><td>认知负荷 / 信息优先级</td></tr>
+              <tr><td><strong>误触概率</strong></td><td>误触防护 / 触控热区</td></tr>
+              <tr><td><strong>紧急容错</strong></td><td>报警分级 / 安全分级</td></tr>
+              <tr><td><strong>分心风险</strong></td><td>分心驾驶 / 视线离路时间</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <blockquote class="kb-quote">「我不是单纯做界面，而是基于驾驶任务、注意力负荷和信息优先级来设计 HMI。」<cite>—— 知识库第八章，原文建议的作品集表述</cite></blockquote>
+        <p class="small">原文引了 <b>ISO 15005:2017</b>（驾驶中车载信息与控制系统的人机对话原则）。我另补一条 <b>NHTSA 驾驶员分心指南</b>作为交叉参照——这条是我加的，不在你的知识库里，所以我标出来。</p>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:44px;gap:44px">
+      <div>
+        <div class="mono" style="margin-bottom:8px">竞品拆解：12 家，一张 16 维模板</div>
+        <p class="small" style="margin:0 0 10px">理想、蔚来、小鹏、问界、极氪、特斯拉、小米汽车、奔驰 MBUX、宝马 iDrive、奥迪 MMI、Apple CarPlay、Android Automotive OS。</p>
+        <div class="fields">
+          <i>车型</i><i>屏幕布局</i><i>首页结构</i><i>Dock 设计</i><i>控车入口</i><i>空调设计</i><i>导航体验</i><i>语音助手</i><i>辅助驾驶状态</i><i>动效风格</i><i>视觉风格</i><i>优点</i><i>问题</i><i>可借鉴</i><i>可改进</i><i>作品集转化机会</i>
+        </div>
+        <p class="note">原文提醒：长期收集竞品，否则作品集会空。重点拆首页、车辆设置、场景模式、多屏联动——这四项最能看出信息架构的功力。</p>
+      </div>
+      <div>
+        <div class="mono" style="margin-bottom:8px">作品集：四个项目，优先做三个</div>
+        <div class="table-wrap" style="border-top:1px solid var(--line-strong)">
+          <table>
+            <thead><tr><th>项目</th><th>展示什么</th><th>建议</th></tr></thead>
+            <tbody>
+              <tr><td><strong>智能座舱首页改版</strong></td><td>信息架构 + 视觉层级</td><td><span class="tag tag--lime">优先</span></td></tr>
+              <tr><td><strong>车载空调交互</strong></td><td>交互细节 + 多状态</td><td><span class="tag tag--lime">优先</span></td></tr>
+              <tr><td><strong>辅助驾驶状态 HMI</strong></td><td>专业度 + 安全分级</td><td><span class="tag">备选</span></td></tr>
+              <tr><td><strong>AI 车载助手</strong></td><td>多模态 + 主动推荐</td><td><span class="tag tag--lime">优先</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small" style="margin-top:10px">原文原话：首页 + 空调 + AI 助手这三个最容易同时展示交互、视觉、动效和 AI 能力。第四个（辅助驾驶）更吃专业背景，没有实车经验时不好讲。</p>
+      </div>
+    </div>
+
+    <div class="mono" style="margin:44px 0 10px">原文的 7 天最小版本</div>
+    <div class="kb-timeline">
+      <div class="kb-day"><b>DAY 1</b><span>HMI 基础认知</span></div>
+      <div class="kb-day"><b>DAY 2</b><span>座舱功能地图</span></div>
+      <div class="kb-day"><b>DAY 3</b><span>交互模板</span></div>
+      <div class="kb-day"><b>DAY 4</b><span>视觉组件</span></div>
+      <div class="kb-day"><b>DAY 5</b><span>动效库</span></div>
+      <div class="kb-day"><b>DAY 6</b><span>竞品拆解</span></div>
+      <div class="kb-day"><b>DAY 7</b><span>作品集选题</span></div>
+    </div>
+    <p class="note">原文的警告是「不要一开始搭太大，会拖死」。这一句和本站 07 章的风险 02（完美主义）、09 章（砍 30%）说的是同一件事。</p>
+
+    <div class="spec" style="margin-top:34px">
+      <div class="spec-head"><span>读取说明 / 别把转述当原文</span><span class="tag tag--amber">有损</span></div>
+      <div class="spec-body">
+        <div class="spec-row"><div class="k">读取方式</div><div class="v">登录后在文档容器内分段滚动，按块去重采集；原文为虚拟滚动，代码块会被重复捕获。</div></div>
+        <div class="spec-row"><div class="k">已知损失</div><div class="v">少数条目顺序错位（例如项目 2 与项目 3 的细项交叉）、个别字出现替换符。涉及数字与名单的结论已交叉核对，但<b>不作为逐字引用</b>。</div></div>
+        <div class="spec-row"><div class="k">采用原则</div><div class="v">只用重复出现、结构稳定的信息：模块名、权重、16 字段、状态清单、12 家竞品、4 个项目、7 天计划。细节表述由我重写。</div></div>
+        <div class="spec-row"><div class="k">要逐字稿</div><div class="v">在飞书里「··· → 下载为 Markdown / Word」，把文件放进工作区，我可以按原文重排这一章并标注差异。</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ================= 10 方法与来源 ================= -->
 <section class="band band--paper" id="method">
   <div class="wrap">
     <div class="sec-head">
-      <div class="sec-no"><b>10</b>METHOD</div>
+      <div class="sec-no"><b>11</b>METHOD</div>
       <div>
         <h2 class="sec-title">这些数字<em>怎么来的</em></h2>
         <p class="sec-desc">可复算、可反驳、可重跑。下面写清检索、评分、证据等级、素材授权与已知局限。</p>
@@ -842,7 +960,7 @@
         </ul>
         <div class="mono" style="margin:22px 0 8px">已知局限</div>
         <ul class="small" style="margin:0;padding-left:18px;line-height:2.1">
-          <li>飞书知识库需登录，未能读取原文；本站基于你给出的十项内容重建</li>
+          <li>飞书知识库已于 2026-12-14 读取；但为虚拟滚动抓取，代码块有错位，第 10 章只用稳定结构并注明「有损」</li>
           <li>三个项目因 Node 24+ / Docker / GUI 未实测，已写复现步骤</li>
           <li>「人工退回」第一版未接线，补条件边后已实测；图中该边为实线，不冒充未做</li>
           <li>耗时来自单机单模型，不能外推为普遍性能</li>
@@ -867,10 +985,10 @@
 <section class="band" id="verify">
   <div class="wrap">
     <div class="sec-head">
-      <div class="sec-no"><b>11</b>VERIFY</div>
+      <div class="sec-no"><b>12</b>VERIFY</div>
       <div>
         <h2 class="sec-title">最后：<em>怎么证明它有用</em></h2>
-        <p class="sec-desc">十项内容，逐条给出价值、有效性、必要性与判定阈值。阈值是预先写死的，不达标就是没做成——这一页本身也要接受同一套检验。</p>
+        <p class="sec-desc">十一项内容，逐条给出价值、有效性、必要性与判定阈值。阈值是预先写死的，不达标就是没做成——这一页本身也要接受同一套检验。</p>
       </div>
     </div>
 
@@ -938,6 +1056,12 @@
             <td>20 人盲测：读 3 分钟后回答「哪一段最像人写的、哪一段最像 AI」；记录停留与滚动深度。</td>
             <td class="threshold">≥ 12 人能指出具体段落；中位停留 &gt; 90s。<br />失败：多数人只说「排版不错」。</td>
           </tr>
+          <tr>
+            <td><strong>11 HMI 知识库转述</strong><br /><span class="mono">14 章 / 10 模块</span></td>
+            <td><b>价值</b>：让站点有领域底稿，不是空谈方法。<br /><b>有效</b>：结构可回到原文指认。<br /><b>必要</b>：缺了它，HMI 结论只是我的推断。</td>
+            <td>抽 10 条结构信息（模块、权重、状态清单、竞品名单、4 个项目）回飞书原文核对；记录错位与替换符数量。</td>
+            <td class="threshold">≥ 9/10 可指认；名单与数字 0 错。<br />失败：权重或竞品名单与原文不符。</td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -998,7 +1122,7 @@
   </div>
 </footer>
 
-<script src="assets/data.js?v=13"></script>
-<script src="assets/app.js?v=13"></script>
+<script src="assets/data.js?v=14"></script>
+<script src="assets/app.js?v=14"></script>
 </body>
 </html>
