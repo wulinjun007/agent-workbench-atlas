@@ -255,6 +255,24 @@
     b.addEventListener("click", function () { userPicked = true; run(b.dataset.branch); });
   });
 
+  /* ---------- 锚点：内容由 JS 注入，加载后再定位一次 ---------- */
+  function jumpToHash() {
+    if (!location.hash) return;
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (!el) return;
+    var root = document.documentElement;
+    var prev = root.style.scrollBehavior;
+    root.style.scrollBehavior = "auto";
+    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 8);
+    root.style.scrollBehavior = prev;
+  }
+  requestAnimationFrame(jumpToHash);
+  window.addEventListener("load", function () {
+    jumpToHash();
+    setTimeout(jumpToHash, 180);
+    setTimeout(jumpToHash, 700);
+  });
+
   // 进入视口自动播放一次
   if ("IntersectionObserver" in window) {
     var once = new IntersectionObserver(function (es) {
