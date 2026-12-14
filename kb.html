@@ -6,8 +6,9 @@
 <title>HMI 设计知识库 — 总纲 14 章</title>
 <meta name="description" content="同步自飞书知识库《主业：HMI-设计知识库》：10 个一级模块、14 章总纲、16 字段交互模板、状态设计、竞品拆解与 7 天最小版本。" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0d0c'/%3E%3Cpath d='M8 22V10h4v12H8zm6 0V6h4v16h-4zm6 0v-8h4v8h-4z' fill='%23c9f05c'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="assets/style.css?v=17" />
-<link rel="stylesheet" href="assets/kb.css?v=2" />
+<link rel="stylesheet" href="assets/style.css?v=19" />
+<link rel="stylesheet" href="assets/kb.css?v=3" />
+<link rel="stylesheet" href="assets/apple.css?v=5" />
 </head>
 <body class="kb-body">
 <div class="kb-progress"><i id="kbProgress"></i></div>
@@ -32,7 +33,10 @@
     <nav class="kb-nav" id="kbNav"></nav>
     <div class="kb-side-foot">
       <div class="kb-side-k">学习进度</div>
-      <div class="kb-side-prog"><b id="kbDone">0</b> / <span id="kbTotal">0</span> 项已勾选</div>
+      <div class="kb-ring-wrap">
+        <svg class="kb-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="kb-ring-bg" cx="22" cy="22" r="18"/><circle class="kb-ring-fg" id="kbRing" cx="22" cy="22" r="18"/></svg>
+        <div><div class="kb-side-prog"><b id="kbDone">0</b> / <span id="kbTotal">0</span></div><div class="kb-side-sub">项已勾选</div></div>
+      </div>
       <button class="kb-linkbtn" id="kbReset" type="button">清空勾选</button>
     </div>
   </aside>
@@ -47,6 +51,18 @@
         <div><b>14</b><span>章总纲</span></div>
         <div><b>40/25/20/15</b><span>精力建议（交互/视觉/动效/量产）</span></div>
         <div><b>4</b><span>作品集项目</span></div>
+      </div>
+      <div class="kb-map" aria-label="十个一级模块">
+        <a class="kb-tile" href="#c2"><b>01</b><span>基础认知</span></a>
+        <a class="kb-tile" href="#c3"><b>02</b><span>系统架构</span></a>
+        <a class="kb-tile kb-tile--hot" href="#c4"><b>03</b><span>交互设计</span><em>40%</em></a>
+        <a class="kb-tile kb-tile--hot" href="#c5"><b>04</b><span>视觉设计</span><em>25%</em></a>
+        <a class="kb-tile kb-tile--hot" href="#c6"><b>05</b><span>动效设计</span><em>20%</em></a>
+        <a class="kb-tile" href="#c7"><b>06</b><span>场景旅程</span></a>
+        <a class="kb-tile" href="#c8"><b>07</b><span>安全与人因</span></a>
+        <a class="kb-tile" href="#c9"><b>08</b><span>量产与交付</span></a>
+        <a class="kb-tile" href="#c10"><b>09</b><span>竞品拆解</span></a>
+        <a class="kb-tile kb-tile--hot" href="#c11"><b>10</b><span>作品集</span><em>15%</em></a>
       </div>
       <div class="kb-syncbar">
         <span class="kb-dot"></span>2026-12-15 同步 · 总纲页正文 一–七章逐块精确同步，八–十四章按原文结构整理；飞书内嵌表格（sheet 块）未取到，已就地标注。
@@ -387,6 +403,6 @@ Dock设计：
   </main>
 </div>
 
-<script src="assets/kb.js?v=2"></script>
+<script src="assets/kb.js?v=3"></script>
 </body>
 </html>

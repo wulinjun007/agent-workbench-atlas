@@ -91,9 +91,16 @@
   });
   var doneEl = document.getElementById("kbDone");
   var totalEl = document.getElementById("kbTotal");
+  var ringEl = document.getElementById("kbRing");
   function updateCount() {
-    if (totalEl) totalEl.textContent = items.length;
-    if (doneEl) doneEl.textContent = items.filter(function (li) { return li.classList.contains("done"); }).length;
+    var total = items.length, done = items.filter(function (li) { return li.classList.contains("done"); }).length;
+    if (totalEl) totalEl.textContent = total;
+    if (doneEl) doneEl.textContent = done;
+    if (ringEl) {
+      var C = 2 * Math.PI * 18;
+      ringEl.style.strokeDasharray = C.toFixed(1);
+      ringEl.style.strokeDashoffset = (C * (1 - (total ? done / total : 0))).toFixed(1);
+    }
   }
   updateCount();
   var reset = document.getElementById("kbReset");
